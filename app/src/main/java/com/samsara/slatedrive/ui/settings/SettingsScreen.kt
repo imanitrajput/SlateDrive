@@ -1,0 +1,1407 @@
+package com.samsara.slatedrive.ui.settings
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.samsara.slatedrive.data.model.AppInfo
+import com.samsara.slatedrive.data.model.BrightnessMode
+import com.samsara.slatedrive.data.model.QuickActionIcon
+import com.samsara.slatedrive.data.model.QuickActionType
+import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.ThemeMode
+import com.samsara.slatedrive.data.model.VehicleBrand
+import com.samsara.slatedrive.data.model.WallpaperMode
+import com.samsara.slatedrive.data.preferences.RoadlineSettings
+import com.samsara.slatedrive.ui.components.AppPickerSheet
+import com.samsara.slatedrive.ui.components.DrawableImage
+import com.samsara.slatedrive.ui.components.VehicleEmblem
+
+enum class SettingsTab(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    PERSONALISATION("Personalisation", Icons.Default.Palette),
+    APPLICATIONS("Applications", Icons.Default.Apps),
+    DISPLAY_SOUND("Display & Sound", Icons.Default.BrightnessMedium),
+    BEHAVIOUR("Behaviour", Icons.Default.Tune),
+    ABOUT("About", Icons.Default.Info)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    settings: RoadlineSettings,
+    installedApps: List<AppInfo>,
+    favouriteApps: List<AppInfo?>,
+    greetingPrefix: String,
+    onBackToDashboard: () -> Unit,
+    onSetUserName: (String) -> Unit,
+    onSetVehicleBrand: (VehicleBrand) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetBrightnessMode: (BrightnessMode) -> Unit,
+    onSetManualBrightness: (Float) -> Unit,
+    onSetMediaVolume: (Int) -> Unit,
+    onToggleMute: () -> Unit,
+    onSetFavouriteSlot: (Int, String) -> Unit,
+    onRemoveFavouriteSlot: (Int) -> Unit,
+    onSetPreferredNavApp: (String) -> Unit,
+    onSetPreferredMusicApp: (String) -> Unit,
+    onSetCarModeEnabled: (Boolean) -> Unit,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetWallpaperMode: (WallpaperMode) -> Unit,
+    onSetDrawerSortAlphabetical: (Boolean) -> Unit,
+    onSetIncludeSelfInDrawer: (Boolean) -> Unit,
+    onSetHomeAddress: (String) -> Unit = {},
+    onUnhideApp: (String) -> Unit = {},
+    onToggleHideApp: (String) -> Unit = {},
+    onUploadCustomEmblem: (Uri) -> Unit = {},
+    onResetCustomEmblem: () -> Unit = {},
+    onSetShowGpsSpeed: (Boolean) -> Unit = {},
+    onSetSpeedUnit: (SpeedUnit) -> Unit = {},
+    onSetQuickActionType: (QuickActionType) -> Unit = {},
+    onSetQuickActionLabel: (String) -> Unit = {},
+    onSetQuickActionPackage: (String) -> Unit = {},
+    onSetQuickActionIcon: (QuickActionIcon) -> Unit = {},
+    onOpenDefaultLauncherSettings: () -> Unit,
+    onOpenAndroidSettings: () -> Unit,
+    onOpenNotificationAccessSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedTab by remember { mutableStateOf(SettingsTab.PERSONALISATION) }
+    var activePickerTitle by remember { mutableStateOf<String?>(null) }
+    var activePickerSlot by remember { mutableStateOf<Int?>(null) }
+    var isPickingNav by remember { mutableStateOf(false) }
+    var isPickingMusic by remember { mutableStateOf(false) }
+    var isPickingQuickActionApp by remember { mutableStateOf(false) }
+
+    Scaffold(
+        modifier = modifier.safeDrawingPadding(),
+        containerColor = MaterialTheme.colorScheme.background
+    ) { paddingValues ->
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            // Left Navigation Rail / Tabs (Tablet landscape)
+            Surface(
+                modifier = Modifier
+                    .width(260.dp)
+                    .fillMaxHeight(),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Header with Back Button
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        IconButton(onClick = onBackToDashboard) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Return to Dashboard",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    // Navigation Tabs
+                    SettingsTab.values().forEach { tab ->
+                        val isSelected = selectedTab == tab
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { selectedTab = tab }
+                                .semantics { contentDescription = "${tab.title} settings tab, ${if (isSelected) "selected" else "not selected"}" },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Text(
+                                    text = tab.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right Pane Content
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(24.dp)
+            ) {
+                when (selectedTab) {
+                    SettingsTab.PERSONALISATION -> {
+                        PersonalisationSettingsPane(
+                            settings = settings,
+                            greetingPrefix = greetingPrefix,
+                            onSetUserName = onSetUserName,
+                            onSetVehicleBrand = onSetVehicleBrand,
+                            onSetThemeMode = onSetThemeMode,
+                            onSetWallpaperMode = onSetWallpaperMode,
+                            onUploadCustomEmblem = onUploadCustomEmblem,
+                            onResetCustomEmblem = onResetCustomEmblem
+                        )
+                    }
+                    SettingsTab.APPLICATIONS -> {
+                        ApplicationsSettingsPane(
+                            settings = settings,
+                            installedApps = installedApps,
+                            favouriteApps = favouriteApps,
+                            onPickFavourite = { slot ->
+                                activePickerSlot = slot
+                                activePickerTitle = "Choose App for Favourites Slot ${slot + 1}"
+                            },
+                            onRemoveFavourite = onRemoveFavouriteSlot,
+                            onPickNav = {
+                                isPickingNav = true
+                                activePickerTitle = "Select Preferred Navigation App"
+                            },
+                            onPickMusic = {
+                                isPickingMusic = true
+                                activePickerTitle = "Select Preferred Music App"
+                            },
+                            onSetDrawerSort = onSetDrawerSortAlphabetical,
+                            onSetIncludeSelf = onSetIncludeSelfInDrawer,
+                            onSetHomeAddress = onSetHomeAddress,
+                            onUnhideApp = onUnhideApp,
+                            onToggleHideApp = onToggleHideApp
+                        )
+                    }
+                    SettingsTab.DISPLAY_SOUND -> {
+                        DisplaySoundSettingsPane(
+                            settings = settings,
+                            onSetBrightnessMode = onSetBrightnessMode,
+                            onSetManualBrightness = onSetManualBrightness,
+                            onSetMediaVolume = onSetMediaVolume,
+                            onToggleMute = onToggleMute,
+                            onSetShowGpsSpeed = onSetShowGpsSpeed,
+                            onSetSpeedUnit = onSetSpeedUnit
+                        )
+                    }
+                    SettingsTab.BEHAVIOUR -> {
+                        BehaviourSettingsPane(
+                            settings = settings,
+                            installedApps = installedApps,
+                            onSetKeepScreenOn = onSetKeepScreenOn,
+                            onSetQuickActionType = onSetQuickActionType,
+                            onSetQuickActionLabel = onSetQuickActionLabel,
+                            onSetQuickActionIcon = onSetQuickActionIcon,
+                            onPickQuickActionApp = {
+                                isPickingQuickActionApp = true
+                                activePickerTitle = "Select Quick Action Application"
+                            },
+                            onOpenDefaultLauncher = onOpenDefaultLauncherSettings
+                        )
+                    }
+                    SettingsTab.ABOUT -> {
+                        AboutSettingsPane(
+                            onOpenAndroidSettings = onOpenAndroidSettings,
+                            onOpenNotificationAccess = onOpenNotificationAccessSettings
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // App Picker Dialog / Bottom Sheet
+    if (activePickerTitle != null) {
+        val currentPkg = when {
+            activePickerSlot != null -> favouriteApps.getOrNull(activePickerSlot!!)?.packageName ?: ""
+            isPickingNav -> settings.preferredNavPackage
+            isPickingMusic -> settings.preferredMusicPackage
+            isPickingQuickActionApp -> settings.quickActionPackage
+            else -> ""
+        }
+
+        AppPickerSheet(
+            title = activePickerTitle ?: "Select Application",
+            apps = installedApps,
+            currentPackage = currentPkg,
+            canClear = true,
+            onAppSelected = { app ->
+                if (activePickerSlot != null) {
+                    onSetFavouriteSlot(activePickerSlot!!, app.packageName)
+                } else if (isPickingNav) {
+                    onSetPreferredNavApp(app.packageName)
+                } else if (isPickingMusic) {
+                    onSetPreferredMusicApp(app.packageName)
+                } else if (isPickingQuickActionApp) {
+                    onSetQuickActionPackage(app.packageName)
+                }
+                activePickerTitle = null
+                activePickerSlot = null
+                isPickingNav = false
+                isPickingMusic = false
+                isPickingQuickActionApp = false
+            },
+            onClear = {
+                if (activePickerSlot != null) {
+                    onRemoveFavouriteSlot(activePickerSlot!!)
+                } else if (isPickingNav) {
+                    onSetPreferredNavApp("")
+                } else if (isPickingMusic) {
+                    onSetPreferredMusicApp("")
+                } else if (isPickingQuickActionApp) {
+                    onSetQuickActionPackage("")
+                }
+                activePickerTitle = null
+                activePickerSlot = null
+                isPickingNav = false
+                isPickingMusic = false
+                isPickingQuickActionApp = false
+            },
+            onDismiss = {
+                activePickerTitle = null
+                activePickerSlot = null
+                isPickingNav = false
+                isPickingMusic = false
+                isPickingQuickActionApp = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PersonalisationSettingsPane(
+    settings: RoadlineSettings,
+    greetingPrefix: String,
+    onSetUserName: (String) -> Unit,
+    onSetVehicleBrand: (VehicleBrand) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetWallpaperMode: (WallpaperMode) -> Unit,
+    onUploadCustomEmblem: (Uri) -> Unit,
+    onResetCustomEmblem: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    var nameInput by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var brandDropdownExpanded by remember { mutableStateOf(false) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let { onUploadCustomEmblem(it) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            text = "Personalisation",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        // 1. User Name & Greeting
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Display Name & Greeting",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Preview: \"$greetingPrefix, ${nameInput.ifBlank { "Driver" }}\"",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = { Text("Display Name") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Button(
+                        onClick = {
+                            onSetUserName(nameInput)
+                            val nameToShow = nameInput.ifBlank { "Driver" }
+                            Toast.makeText(context, "Display name saved: $nameToShow", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
+        }
+
+        // 2. Vehicle Brand Selection & Custom Emblem Upload
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Vehicle Brand Emblem",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Choose manufacturer emblem or upload your vehicle's insignia",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    VehicleEmblem(
+                        brand = settings.vehicleBrand,
+                        customLogoUri = settings.customLogoUri
+                    )
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = brandDropdownExpanded,
+                    onExpandedChange = { brandDropdownExpanded = !brandDropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = settings.vehicleBrand.displayName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = brandDropdownExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = brandDropdownExpanded,
+                        onDismissRequest = { brandDropdownExpanded = false }
+                    ) {
+                        VehicleBrand.values().forEach { brand ->
+                            DropdownMenuItem(
+                                text = { Text(brand.displayName) },
+                                onClick = {
+                                    onSetVehicleBrand(brand)
+                                    brandDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (settings.vehicleBrand == VehicleBrand.CUSTOM) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = { imagePicker.launch("image/*") },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Upload, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (settings.customLogoUri.isNotBlank()) "Change Emblem Image" else "Upload Emblem Image")
+                        }
+                        if (settings.customLogoUri.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = onResetCustomEmblem,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Reset")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Theme Mode Selection
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Color Theme Mode",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ThemeMode.values().forEach { mode ->
+                        FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { onSetThemeMode(mode) },
+                            label = { Text(mode.name) },
+                            leadingIcon = if (settings.themeMode == mode) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Wallpaper Style
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Dashboard Wallpaper",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    WallpaperMode.values().forEach { mode ->
+                        FilterChip(
+                            selected = settings.wallpaperMode == mode,
+                            onClick = { onSetWallpaperMode(mode) },
+                            label = { Text(mode.displayName) },
+                            leadingIcon = if (settings.wallpaperMode == mode) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApplicationsSettingsPane(
+    settings: RoadlineSettings,
+    installedApps: List<AppInfo>,
+    favouriteApps: List<AppInfo?>,
+    onPickFavourite: (Int) -> Unit,
+    onRemoveFavourite: (Int) -> Unit,
+    onPickNav: () -> Unit,
+    onPickMusic: () -> Unit,
+    onSetDrawerSort: (Boolean) -> Unit,
+    onSetIncludeSelf: (Boolean) -> Unit,
+    onSetHomeAddress: (String) -> Unit,
+    onUnhideApp: (String) -> Unit,
+    onToggleHideApp: (String) -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    var homeAddressInput by remember(settings.homeAddress) { mutableStateOf(settings.homeAddress) }
+    var isManagingHiddenApps by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            text = "Applications",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        // 1. Home Address & Navigation Destination
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Home Address / Navigation Target",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Destination launched by the 'Go Home' dashboard shortcut",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (homeAddressInput.isBlank()) "Currently using map app's default 'Home' destination" else "Target destination: \"$homeAddressInput\"",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = homeAddressInput,
+                        onValueChange = { homeAddressInput = it },
+                        label = { Text("Home Address (e.g. 123 Main St or City)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Button(
+                        onClick = {
+                            onSetHomeAddress(homeAddressInput)
+                            val msg = if (homeAddressInput.isNotBlank()) "Home location saved: $homeAddressInput" else "Home location cleared (defaults to Home)"
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
+        }
+
+        // 2. Default Navigation & Music Apps
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Default Shortcuts",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                // Navigation App
+                val navApp = installedApps.find { it.packageName == settings.preferredNavPackage }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Default.Navigation, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("Preferred Navigation App", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                            Text(navApp?.label ?: "Auto-detect (Google Maps/Waze)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    FilledTonalButton(onClick = onPickNav, shape = RoundedCornerShape(12.dp)) {
+                        Text("Change")
+                    }
+                }
+
+                // Music App
+                val musicApp = installedApps.find { it.packageName == settings.preferredMusicPackage }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Default.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("Preferred Music App", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                            Text(musicApp?.label ?: "Auto-detect (Spotify/YT Music)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    FilledTonalButton(onClick = onPickMusic, shape = RoundedCornerShape(12.dp)) {
+                        Text("Change")
+                    }
+                }
+            }
+        }
+
+        // 3. Favourites 4-Slot Manager
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Favourites Dock Slots (4 Apps)",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                for (i in 0 until 4) {
+                    val app = favouriteApps.getOrNull(i)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Slot ${i + 1}:", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            if (app != null) {
+                                DrawableImage(drawable = app.icon, contentDescription = app.label, modifier = Modifier.size(36.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                            } else {
+                                Text("Empty", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { onPickFavourite(i) }, shape = RoundedCornerShape(12.dp)) {
+                                Text(if (app != null) "Change" else "Select")
+                            }
+                            if (app != null) {
+                                IconButton(onClick = { onRemoveFavourite(i) }) {
+                                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Clear slot ${i + 1}", tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Hidden Applications (Hide distraction or system apps)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Hidden Applications (${settings.hiddenPackages.size})",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Hide apps from the All Apps drawer or unhide them here",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { isManagingHiddenApps = true },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Manage")
+                    }
+                }
+
+                if (settings.hiddenPackages.isEmpty()) {
+                    Text(
+                        text = "No apps currently hidden. You can hide apps here or by long-pressing any app in the All Apps drawer.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val hiddenAppList = installedApps.filter { it.packageName in settings.hiddenPackages }
+                        hiddenAppList.forEach { app ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    DrawableImage(
+                                        drawable = app.icon,
+                                        contentDescription = app.label,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        onUnhideApp(app.packageName)
+                                        Toast.makeText(context, "${app.label} is now visible in drawer", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Unhide")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. App Drawer Preferences
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "App Drawer Organisation",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Sort alphabetically (A-Z)", style = MaterialTheme.typography.bodyLarge)
+                        Text("Organises installed applications alphabetically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = settings.drawerSortAlphabetical, onCheckedChange = onSetDrawerSort)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Display SlateDrive in app drawer", style = MaterialTheme.typography.bodyLarge)
+                        Text("Excludes launcher icon by default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = settings.includeSelfInDrawer, onCheckedChange = onSetIncludeSelf)
+                }
+            }
+        }
+    }
+
+    // Modal Dialog to Manage App Visibility (Hide / Unhide)
+    if (isManagingHiddenApps) {
+        AlertDialog(
+            onDismissRequest = { isManagingHiddenApps = false },
+            title = {
+                Text("App Visibility Manager", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Toggle visibility for apps in the All Apps drawer. Hidden apps will not appear in the launcher grid.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    installedApps.forEach { app ->
+                        val isHidden = app.packageName in settings.hiddenPackages
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onToggleHideApp(app.packageName)
+                                }
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                DrawableImage(drawable = app.icon, contentDescription = app.label, modifier = Modifier.size(32.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(app.label, style = MaterialTheme.typography.bodyMedium)
+                                    if (isHidden) {
+                                        Text("Hidden from drawer", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                            Switch(
+                                checked = !isHidden,
+                                onCheckedChange = {
+                                    onToggleHideApp(app.packageName)
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { isManagingHiddenApps = false }) {
+                    Text("Done")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DisplaySoundSettingsPane(
+    settings: RoadlineSettings,
+    onSetBrightnessMode: (BrightnessMode) -> Unit,
+    onSetManualBrightness: (Float) -> Unit,
+    onSetMediaVolume: (Int) -> Unit,
+    onToggleMute: () -> Unit,
+    onSetShowGpsSpeed: (Boolean) -> Unit,
+    onSetSpeedUnit: (SpeedUnit) -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val context = LocalContext.current
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted: Boolean ->
+        if (granted) {
+            onSetShowGpsSpeed(true)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            text = "Display & Sound",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        // 1. GPS Speedometer (New Feature)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "GPS Speedometer",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            text = "Display real-time digital vehicle speed on the dashboard top bar",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Switch(
+                        checked = settings.showGpsSpeed,
+                        onCheckedChange = { show ->
+                            if (show) {
+                                val hasPermission = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasPermission) {
+                                    onSetShowGpsSpeed(true)
+                                } else {
+                                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
+                            } else {
+                                onSetShowGpsSpeed(false)
+                            }
+                        }
+                    )
+                }
+
+                if (settings.showGpsSpeed) {
+                    Text(
+                        text = "Speed Measurement Unit",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SpeedUnit.values().forEach { unit ->
+                            FilterChip(
+                                selected = settings.speedUnit == unit,
+                                onClick = { onSetSpeedUnit(unit) },
+                                label = { Text(unit.displayName) },
+                                leadingIcon = if (settings.speedUnit == unit) {
+                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Screen Brightness
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Screen Brightness",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Auto brightness", style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = settings.brightnessMode == BrightnessMode.AUTO,
+                        onCheckedChange = { isAuto ->
+                            onSetBrightnessMode(if (isAuto) BrightnessMode.AUTO else BrightnessMode.MANUAL)
+                        }
+                    )
+                }
+
+                if (settings.brightnessMode == BrightnessMode.MANUAL) {
+                    Text(
+                        text = "Brightness Level: ${(settings.manualBrightness * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Slider(
+                        value = settings.manualBrightness,
+                        onValueChange = onSetManualBrightness,
+                        valueRange = 0.05f..1.0f
+                    )
+                }
+            }
+        }
+
+        // 3. Media Volume
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Media Stream Volume",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Muted", style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = settings.isMuted,
+                        onCheckedChange = { onToggleMute() }
+                    )
+                }
+
+                Text(
+                    text = "Volume Level: ${settings.mediaVolumePercent}%",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Slider(
+                    value = settings.mediaVolumePercent.toFloat(),
+                    onValueChange = { onSetMediaVolume(it.toInt()) },
+                    valueRange = 0f..100f,
+                    enabled = !settings.isMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BehaviourSettingsPane(
+    settings: RoadlineSettings,
+    installedApps: List<AppInfo>,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetQuickActionType: (QuickActionType) -> Unit,
+    onSetQuickActionLabel: (String) -> Unit,
+    onSetQuickActionIcon: (QuickActionIcon) -> Unit,
+    onPickQuickActionApp: () -> Unit,
+    onOpenDefaultLauncher: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    var labelInput by remember(settings.quickActionLabel) { mutableStateOf(settings.quickActionLabel) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            text = "Behaviour",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        // 1. Quick Action Shortcut Configuration (Evolved from Car Mode)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Quick Action Shortcut Button",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Configure the quick-access button at the bottom of the left control panel (replaces fixed Car Mode)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // Action Type Selector
+                Text("Action Type", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickActionType.values().forEach { type ->
+                        FilterChip(
+                            selected = settings.quickActionType == type,
+                            onClick = { onSetQuickActionType(type) },
+                            label = { Text(type.displayName) },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+
+                // Custom Label
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = labelInput,
+                        onValueChange = { labelInput = it },
+                        label = { Text("Shortcut Label (e.g. Dashcam, OBD2, Drive Mode)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Button(
+                        onClick = {
+                            onSetQuickActionLabel(labelInput)
+                            val lbl = labelInput.ifBlank { "Quick Action" }
+                            Toast.makeText(context, "Shortcut label saved: $lbl", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Save")
+                    }
+                }
+
+                // If Launch App: App Picker
+                if (settings.quickActionType == QuickActionType.LAUNCH_APP) {
+                    val assignedApp = installedApps.find { it.packageName == settings.quickActionPackage }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Assigned Application", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                            Text(
+                                text = assignedApp?.label ?: if (settings.quickActionPackage.isNotBlank()) settings.quickActionPackage else "None (Tap to select)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        FilledTonalButton(onClick = onPickQuickActionApp, shape = RoundedCornerShape(12.dp)) {
+                            Text(if (assignedApp != null) "Change" else "Choose App")
+                        }
+                    }
+                }
+
+                // Icon Picker
+                Text("Button Icon", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickActionIcon.values().forEach { iconOption ->
+                        val iconVector = when (iconOption) {
+                            QuickActionIcon.CAR -> Icons.Default.DirectionsCar
+                            QuickActionIcon.CAMERA -> Icons.Default.Videocam
+                            QuickActionIcon.SPEEDOMETER -> Icons.Default.Speed
+                            QuickActionIcon.DIAGNOSTICS -> Icons.Default.Build
+                            QuickActionIcon.POWER -> Icons.Default.PowerSettingsNew
+                            QuickActionIcon.SECURITY -> Icons.Default.Security
+                            QuickActionIcon.MUSIC -> Icons.Default.MusicNote
+                        }
+                        FilterChip(
+                            selected = settings.quickActionIcon == iconOption,
+                            onClick = { onSetQuickActionIcon(iconOption) },
+                            leadingIcon = { Icon(iconVector, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            label = { Text(iconOption.displayName) },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Keep Screen On
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Keep Screen On Permanently", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                        Text("Prevents display from sleeping while dashboard is open (disabled by default)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = settings.keepScreenOn, onCheckedChange = onSetKeepScreenOn)
+                }
+            }
+        }
+
+        // 3. Default Launcher
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Default Launcher Setup", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text(
+                    text = "Set SlateDrive as your default Home application so that pressing the home button or tablet nav bar returns to SlateDrive.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onOpenDefaultLauncher, shape = RoundedCornerShape(12.dp)) {
+                    Icon(imageVector = Icons.Default.Home, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Set as Default Launcher")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSettingsPane(
+    onOpenAndroidSettings: () -> Unit,
+    onOpenNotificationAccess: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            text = "About SlateDrive",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Application Version", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text("SlateDrive Car Launcher v1.0.0", style = MaterialTheme.typography.bodyMedium)
+                Text("Target Device: Android Tablet (16:10 Landscape Widescreen)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Package: com.samsara.slatedrive", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Target SDK: 36 (Android 16/17) • Min SDK: 26 (Android 8.0+)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Architecture: Jetpack Compose Material 3 Native Home Launcher", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Permissions & System Integrations", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Notification Listener Access", style = MaterialTheme.typography.bodyLarge)
+                        Text("Required for live MediaSession Now Playing controls", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    FilledTonalButton(onClick = onOpenNotificationAccess, shape = RoundedCornerShape(12.dp)) {
+                        Text("Manage")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Android System Settings", style = MaterialTheme.typography.bodyLarge)
+                        Text("Open device system settings screen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    FilledTonalButton(onClick = onOpenAndroidSettings, shape = RoundedCornerShape(12.dp)) {
+                        Text("Open Settings")
+                    }
+                }
+            }
+        }
+    }
+}

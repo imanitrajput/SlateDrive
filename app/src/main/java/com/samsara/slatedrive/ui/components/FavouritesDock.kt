@@ -1,0 +1,417 @@
+package com.samsara.slatedrive.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.samsara.slatedrive.data.model.AppInfo
+
+@Composable
+fun FavouritesDock(
+    favourites: List<AppInfo?>,
+    onAppClick: (String) -> Unit,
+    onAddSlotClick: (Int) -> Unit,
+    onEditFavouritesClick: () -> Unit,
+    onAllAppsClick: () -> Unit,
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = if (isCompact) 12.dp else 20.dp,
+                vertical = if (isCompact) 8.dp else 14.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
+        ) {
+            // Header Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Favourites",
+                        style = (if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                // Edit Button
+                FilledTonalButton(
+                    onClick = onEditFavouritesClick,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Edit", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+
+            // Tiles Row (4 favourite slots + 1 All Apps tile)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 4 slots
+                for (i in 0 until 4) {
+                    val app = favourites.getOrNull(i)
+                    if (app != null) {
+                        AppTileItem(
+                            app = app,
+                            onClick = { onAppClick(app.packageName) },
+                            isCompact = isCompact,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        EmptyAppTileItem(
+                            slotIndex = i,
+                            onClick = { onAddSlotClick(i) },
+                            isCompact = isCompact,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Divider line between favourites and All Apps
+                Surface(
+                    modifier = Modifier
+                        .height(if (isCompact) 52.dp else 70.dp)
+                        .width(1.dp)
+                        .padding(horizontal = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                ) {}
+
+                // All Apps Tile
+                AllAppsTileItem(
+                    onClick = onAllAppsClick,
+                    isCompact = isCompact,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AppTileItem(
+    app: AppInfo,
+    onClick: () -> Unit,
+    isCompact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val tileSize = if (isCompact) 62.dp else 86.dp
+    val tileShape = if (isCompact) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+
+    Column(
+        modifier = modifier
+            .padding(horizontal = 2.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Launch ${app.label}" },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        HomeScreenAppIcon(
+            drawable = app.icon,
+            label = app.label,
+            tileSize = tileSize,
+            shape = tileShape
+        )
+        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+        Text(
+            text = app.label,
+            style = if (isCompact) MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun EmptyAppTileItem(
+    slotIndex: Int,
+    onClick: () -> Unit,
+    isCompact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val tileSize = if (isCompact) 62.dp else 86.dp
+    val tileShape = if (isCompact) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+
+    Column(
+        modifier = modifier
+            .padding(horizontal = 2.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Add app to favourites slot ${slotIndex + 1}" },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(tileSize)
+                .clip(tileShape),
+            shape = tileShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(if (isCompact) 24.dp else 32.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+        Text(
+            text = "Add app",
+            style = if (isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun AllAppsTileItem(
+    onClick: () -> Unit,
+    isCompact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val tileSize = if (isCompact) 62.dp else 86.dp
+    val tileShape = if (isCompact) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+
+    Column(
+        modifier = modifier
+            .padding(horizontal = 2.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "All Apps drawer" },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(tileSize)
+                .clip(tileShape),
+            shape = tileShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Apps,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(if (isCompact) 28.dp else 38.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+        Text(
+            text = "All Apps",
+            style = if (isCompact) MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun HomeScreenAppIcon(
+    drawable: Drawable?,
+    label: String,
+    modifier: Modifier = Modifier,
+    tileSize: androidx.compose.ui.unit.Dp = 86.dp,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp)
+) {
+    if (drawable == null) {
+        Surface(
+            modifier = modifier
+                .size(tileSize)
+                .clip(shape),
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Apps,
+                    contentDescription = label,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+        }
+    } else {
+        val isAdaptive = remember(drawable) {
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                drawable is android.graphics.drawable.AdaptiveIconDrawable
+        }
+
+        if (isAdaptive && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            drawable is android.graphics.drawable.AdaptiveIconDrawable
+        ) {
+            val adaptiveBitmap = remember(drawable) {
+                try {
+                    val size = 256
+                    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+
+                    drawable.background?.let { bg ->
+                        bg.setBounds(0, 0, size, size)
+                        bg.draw(canvas)
+                    }
+
+                    drawable.foreground?.let { fg ->
+                        fg.setBounds(0, 0, size, size)
+                        fg.draw(canvas)
+                    }
+
+                    bitmap
+                } catch (e: Exception) {
+                    null
+                }
+            }
+
+            if (adaptiveBitmap != null) {
+                Surface(
+                    modifier = modifier
+                        .size(tileSize)
+                        .clip(shape),
+                    shape = shape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Image(
+                        bitmap = adaptiveBitmap.asImageBitmap(),
+                        contentDescription = label,
+                        modifier = Modifier.size(tileSize)
+                    )
+                }
+            } else {
+                Surface(
+                    modifier = modifier
+                        .size(tileSize)
+                        .clip(shape),
+                    shape = shape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        DrawableImage(
+                            drawable = drawable,
+                            contentDescription = label,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            Surface(
+                modifier = modifier
+                    .size(tileSize)
+                    .clip(shape),
+                shape = shape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    DrawableImage(
+                        drawable = drawable,
+                        contentDescription = label,
+                        modifier = Modifier.size(56.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DrawableImage(
+    drawable: Drawable?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier
+) {
+    if (drawable == null) {
+        Icon(
+            imageVector = Icons.Default.Apps,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = modifier
+        )
+        return
+    }
+
+    val bitmap = remember(drawable) {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+            drawable.bitmap
+        } else {
+            val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
+            val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
+            val b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(b)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            b
+        }
+    }
+
+    Image(
+        bitmap = bitmap.asImageBitmap(),
+        contentDescription = contentDescription,
+        modifier = modifier
+    )
+}

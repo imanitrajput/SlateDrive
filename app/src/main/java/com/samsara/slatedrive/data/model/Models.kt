@@ -1,0 +1,61 @@
+package com.samsara.slatedrive.data.model
+
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
+
+data class AppInfo(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val icon: Drawable? = null,
+    val isSystemApp: Boolean = false
+)
+
+data class MediaPlaybackState(
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val packageName: String = "",
+    val appName: String = "",
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val artwork: Bitmap? = null,
+    val isAvailable: Boolean = false,
+    val hasNotificationPermission: Boolean = false
+)
+
+enum class WeatherCondition {
+    CLEAR_DAY,
+    CLEAR_NIGHT,
+    PARTLY_CLOUDY,
+    CLOUDY,
+    RAIN,
+    SNOW,
+    THUNDERSTORM,
+    FOG
+}
+
+data class WeatherData(
+    val temperature: Int = 22,
+    val unit: String = "°C",
+    val condition: WeatherCondition = WeatherCondition.CLEAR_DAY,
+    val conditionLabel: String = "Clear skies",
+    val locationName: String = "Local Area",
+    val isLive: Boolean = false
+)
+
+data class SystemStatus(
+    val timeFormatted: String = "10:24",
+    val dateFormatted: String = "Mon, 13 Oct",
+    val isWifiConnected: Boolean = false,
+    val wifiSsid: String = "Disconnected",
+    val isBluetoothEnabled: Boolean = false,
+    val isBluetoothConnected: Boolean = false,
+    val batteryPercent: Int = 100,
+    val isCharging: Boolean = false,
+    val gpsSpeedMps: Float? = null,
+    val hasGpsLocation: Boolean = false,
+    val weather: WeatherData = WeatherData()
+)
+

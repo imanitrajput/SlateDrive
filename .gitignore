@@ -1,0 +1,30 @@
+*.iml
+.gradle
+/local.properties
+local.properties
+.idea/
+/.idea/
+.kotlin/
+.DS_Store
+/build
+build/
+*/build/
+/captures
+.externalNativeBuild
+.cxx
+
+# Built binaries and packages
+*.apk
+*.aab
+*.ap_
+
+# Keystore / signing files
+*.jks
+*.keystore
+
+# Profiler & logs
+*.hprof
+*.log
+
+# OS-specific
+Thumbs.db
