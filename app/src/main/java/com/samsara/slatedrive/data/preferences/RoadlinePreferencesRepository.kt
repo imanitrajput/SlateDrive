@@ -10,30 +10,37 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.BrightnessMode
+import com.samsara.slatedrive.data.model.ControlPanelPosition
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
 import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.TemperatureUnit
 import com.samsara.slatedrive.data.model.ThemeMode
 import com.samsara.slatedrive.data.model.VehicleBrand
 import com.samsara.slatedrive.data.model.WallpaperMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "roadline_settings")
 
 data class RoadlineSettings(
     val userName: String = "Anit",
-    val vehicleBrand: VehicleBrand = VehicleBrand.DEFAULT,
+    val vehicleBrand: VehicleBrand = VehicleBrand.NONE,
     val customLogoUri: String = "",
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val accentColor: AccentColor = AccentColor.SLATE_BLUE,
     val brightnessMode: BrightnessMode = BrightnessMode.MANUAL,
     val manualBrightness: Float = 0.70f,
     val mediaVolumePercent: Int = 70,
     val isMuted: Boolean = false,
     val favouritePackages: List<String> = emptyList(),
+    val dockSlotCount: Int = 4,
     val preferredNavPackage: String = "",
     val preferredMusicPackage: String = "",
     val carModeEnabled: Boolean = true,
@@ -43,12 +50,19 @@ data class RoadlineSettings(
     val includeSelfInDrawer: Boolean = false,
     val showGpsSpeed: Boolean = false,
     val speedUnit: SpeedUnit = SpeedUnit.KM_H,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val quickActionType: QuickActionType = QuickActionType.TOGGLE_KEEP_SCREEN_ON,
     val quickActionLabel: String = "Drive Mode",
     val quickActionPackage: String = "",
     val quickActionIcon: QuickActionIcon = QuickActionIcon.CAR,
     val homeAddress: String = "",
-    val hiddenPackages: List<String> = emptyList()
+    val hiddenPackages: List<String> = emptyList(),
+    val controlPanelPosition: ControlPanelPosition = ControlPanelPosition.LEFT,
+    val ignitionAutomationEnabled: Boolean = false,
+    val sdvcEnabled: Boolean = false,
+    val sdvcLevel: Int = 1,
+    val hapticFeedbackEnabled: Boolean = true,
+    val use24HourClock: Boolean = false
 )
 
 class RoadlinePreferencesRepository(private val context: Context) {
@@ -58,11 +72,13 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val VEHICLE_BRAND = stringPreferencesKey("vehicle_brand")
         val CUSTOM_LOGO_URI = stringPreferencesKey("custom_logo_uri")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val BRIGHTNESS_MODE = stringPreferencesKey("brightness_mode")
         val MANUAL_BRIGHTNESS = floatPreferencesKey("manual_brightness")
         val MEDIA_VOLUME_PERCENT = intPreferencesKey("media_volume_percent")
         val IS_MUTED = booleanPreferencesKey("is_muted")
         val FAVOURITE_PACKAGES = stringPreferencesKey("favourite_packages")
+        val DOCK_SLOT_COUNT = intPreferencesKey("dock_slot_count")
         val PREFERRED_NAV_PACKAGE = stringPreferencesKey("preferred_nav_package")
         val PREFERRED_MUSIC_PACKAGE = stringPreferencesKey("preferred_music_package")
         val CAR_MODE_ENABLED = booleanPreferencesKey("car_mode_enabled")
@@ -72,12 +88,19 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val INCLUDE_SELF_IN_DRAWER = booleanPreferencesKey("include_self_in_drawer")
         val SHOW_GPS_SPEED = booleanPreferencesKey("show_gps_speed")
         val SPEED_UNIT = stringPreferencesKey("speed_unit")
+        val TEMPERATURE_UNIT = stringPreferencesKey("temperature_unit")
         val QUICK_ACTION_TYPE = stringPreferencesKey("quick_action_type")
         val QUICK_ACTION_LABEL = stringPreferencesKey("quick_action_label")
         val QUICK_ACTION_PACKAGE = stringPreferencesKey("quick_action_package")
         val QUICK_ACTION_ICON = stringPreferencesKey("quick_action_icon")
         val HOME_ADDRESS = stringPreferencesKey("home_address")
         val HIDDEN_PACKAGES = stringPreferencesKey("hidden_packages")
+        val CONTROL_PANEL_POSITION = stringPreferencesKey("control_panel_position")
+        val IGNITION_AUTOMATION_ENABLED = booleanPreferencesKey("ignition_automation_enabled")
+        val SDVC_ENABLED = booleanPreferencesKey("sdvc_enabled")
+        val SDVC_LEVEL = intPreferencesKey("sdvc_level")
+        val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
+        val USE_24_HOUR_CLOCK = booleanPreferencesKey("use_24_hour_clock")
     }
 
     val settingsFlow: Flow<RoadlineSettings> = context.dataStore.data
@@ -106,11 +129,11 @@ class RoadlinePreferencesRepository(private val context: Context) {
             val hiddenRaw = prefs[Keys.HIDDEN_PACKAGES] ?: ""
             val hidden = if (hiddenRaw.isBlank()) emptyList() else hiddenRaw.split(",").filter { it.isNotBlank() }
 
-            val brandName = prefs[Keys.VEHICLE_BRAND] ?: VehicleBrand.DEFAULT.name
+            val brandName = prefs[Keys.VEHICLE_BRAND] ?: VehicleBrand.NONE.name
             val brand = try {
                 VehicleBrand.valueOf(brandName)
             } catch (e: Exception) {
-                VehicleBrand.DEFAULT
+                if (brandName == "CUSTOM") VehicleBrand.CUSTOM else VehicleBrand.NONE
             }
 
             val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name
@@ -155,16 +178,48 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 QuickActionIcon.CAR
             }
 
+            val controlPanelPosName = prefs[Keys.CONTROL_PANEL_POSITION] ?: ControlPanelPosition.LEFT.name
+            val controlPanelPos = try {
+                ControlPanelPosition.valueOf(controlPanelPosName)
+            } catch (e: Exception) {
+                ControlPanelPosition.LEFT
+            }
+
+            val accentColorName = prefs[Keys.ACCENT_COLOR] ?: AccentColor.SLATE_BLUE.name
+            val accentColor = try {
+                AccentColor.valueOf(accentColorName)
+            } catch (e: Exception) {
+                when (accentColorName) {
+                    "BMW_AMBER" -> AccentColor.COCKPIT_AMBER
+                    "MAZDA_RED" -> AccentColor.CRIMSON_REDLINE
+                    "MERCEDES_CYAN" -> AccentColor.ELECTRIC_CYAN
+                    "FORD_BLUE" -> AccentColor.VELOCITY_BLUE
+                    "RACING_GREEN" -> AccentColor.MOTORSPORT_GREEN
+                    else -> AccentColor.SLATE_BLUE
+                }
+            }
+
+            val dockSlotCount = (prefs[Keys.DOCK_SLOT_COUNT] ?: 4).coerceIn(4, 6)
+
+            val tempUnitName = prefs[Keys.TEMPERATURE_UNIT] ?: TemperatureUnit.CELSIUS.name
+            val tempUnit = try {
+                TemperatureUnit.valueOf(tempUnitName)
+            } catch (e: Exception) {
+                TemperatureUnit.CELSIUS
+            }
+
             RoadlineSettings(
                 userName = prefs[Keys.USER_NAME] ?: "Anit",
                 vehicleBrand = brand,
                 customLogoUri = prefs[Keys.CUSTOM_LOGO_URI] ?: "",
                 themeMode = theme,
+                accentColor = accentColor,
                 brightnessMode = brightnessMode,
                 manualBrightness = prefs[Keys.MANUAL_BRIGHTNESS] ?: 0.70f,
                 mediaVolumePercent = prefs[Keys.MEDIA_VOLUME_PERCENT] ?: 70,
                 isMuted = prefs[Keys.IS_MUTED] ?: false,
                 favouritePackages = favs,
+                dockSlotCount = dockSlotCount,
                 preferredNavPackage = prefs[Keys.PREFERRED_NAV_PACKAGE] ?: "",
                 preferredMusicPackage = prefs[Keys.PREFERRED_MUSIC_PACKAGE] ?: "",
                 carModeEnabled = prefs[Keys.CAR_MODE_ENABLED] ?: true,
@@ -174,14 +229,25 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 includeSelfInDrawer = prefs[Keys.INCLUDE_SELF_IN_DRAWER] ?: false,
                 showGpsSpeed = prefs[Keys.SHOW_GPS_SPEED] ?: false,
                 speedUnit = speedUnit,
+                temperatureUnit = tempUnit,
                 quickActionType = actionType,
                 quickActionLabel = prefs[Keys.QUICK_ACTION_LABEL] ?: "Drive Mode",
                 quickActionPackage = prefs[Keys.QUICK_ACTION_PACKAGE] ?: "",
                 quickActionIcon = actionIcon,
                 homeAddress = prefs[Keys.HOME_ADDRESS] ?: "",
-                hiddenPackages = hidden
+                hiddenPackages = hidden,
+                controlPanelPosition = controlPanelPos,
+                ignitionAutomationEnabled = prefs[Keys.IGNITION_AUTOMATION_ENABLED] ?: false,
+                sdvcEnabled = prefs[Keys.SDVC_ENABLED] ?: false,
+                sdvcLevel = (prefs[Keys.SDVC_LEVEL] ?: 1).coerceIn(1, 3),
+                hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
+                use24HourClock = prefs[Keys.USE_24_HOUR_CLOCK] ?: false
             )
         }
+
+    suspend fun setUse24HourClock(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.USE_24_HOUR_CLOCK] = enabled }
+    }
 
     suspend fun setUserName(name: String) {
         context.dataStore.edit { it[Keys.USER_NAME] = name.trim() }
@@ -197,6 +263,10 @@ class RoadlinePreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setAccentColor(accent: AccentColor) {
+        context.dataStore.edit { it[Keys.ACCENT_COLOR] = accent.name }
     }
 
     suspend fun setBrightnessMode(mode: BrightnessMode) {
@@ -218,8 +288,13 @@ class RoadlinePreferencesRepository(private val context: Context) {
     }
 
     suspend fun setFavouritePackages(packages: List<String>) {
-        val joined = packages.take(4).joinToString(",")
+        val joined = packages.take(6).joinToString(",")
         context.dataStore.edit { it[Keys.FAVOURITE_PACKAGES] = joined }
+    }
+
+    suspend fun setDockSlotCount(count: Int) {
+        val clamped = count.coerceIn(4, 6)
+        context.dataStore.edit { it[Keys.DOCK_SLOT_COUNT] = clamped }
     }
 
     suspend fun setPreferredNavPackage(pkg: String) {
@@ -258,6 +333,10 @@ class RoadlinePreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.SPEED_UNIT] = unit.name }
     }
 
+    suspend fun setTemperatureUnit(unit: TemperatureUnit) {
+        context.dataStore.edit { it[Keys.TEMPERATURE_UNIT] = unit.name }
+    }
+
     suspend fun setQuickActionType(type: QuickActionType) {
         context.dataStore.edit { it[Keys.QUICK_ACTION_TYPE] = type.name }
     }
@@ -282,6 +361,27 @@ class RoadlinePreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.HIDDEN_PACKAGES] = packages.distinct().joinToString(",") }
     }
 
+    suspend fun setControlPanelPosition(position: ControlPanelPosition) {
+        context.dataStore.edit { it[Keys.CONTROL_PANEL_POSITION] = position.name }
+    }
+
+    suspend fun setIgnitionAutomationEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.IGNITION_AUTOMATION_ENABLED] = enabled }
+    }
+
+    suspend fun setSdvcEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SDVC_ENABLED] = enabled }
+    }
+
+    suspend fun setSdvcLevel(level: Int) {
+        val clamped = level.coerceIn(1, 3)
+        context.dataStore.edit { it[Keys.SDVC_LEVEL] = clamped }
+    }
+
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
+    }
+
     suspend fun toggleHidePackage(packageName: String, currentHidden: List<String>) {
         val updated = currentHidden.toMutableList()
         if (updated.contains(packageName)) {
@@ -290,5 +390,95 @@ class RoadlinePreferencesRepository(private val context: Context) {
             updated.add(packageName)
         }
         setHiddenPackages(updated)
+    }
+
+    fun exportSettingsToJson(settings: RoadlineSettings): String {
+        val json = JSONObject()
+        json.put("userName", settings.userName)
+        json.put("vehicleBrand", settings.vehicleBrand.name)
+        json.put("customLogoUri", settings.customLogoUri)
+        json.put("themeMode", settings.themeMode.name)
+        json.put("accentColor", settings.accentColor.name)
+        json.put("brightnessMode", settings.brightnessMode.name)
+        json.put("manualBrightness", settings.manualBrightness.toDouble())
+        json.put("mediaVolumePercent", settings.mediaVolumePercent)
+        json.put("isMuted", settings.isMuted)
+        json.put("favouritePackages", JSONArray(settings.favouritePackages))
+        json.put("dockSlotCount", settings.dockSlotCount)
+        json.put("preferredNavPackage", settings.preferredNavPackage)
+        json.put("preferredMusicPackage", settings.preferredMusicPackage)
+        json.put("carModeEnabled", settings.carModeEnabled)
+        json.put("keepScreenOn", settings.keepScreenOn)
+        json.put("wallpaperMode", settings.wallpaperMode.name)
+        json.put("drawerSortAlphabetical", settings.drawerSortAlphabetical)
+        json.put("includeSelfInDrawer", settings.includeSelfInDrawer)
+        json.put("showGpsSpeed", settings.showGpsSpeed)
+        json.put("speedUnit", settings.speedUnit.name)
+        json.put("temperatureUnit", settings.temperatureUnit.name)
+        json.put("quickActionType", settings.quickActionType.name)
+        json.put("quickActionLabel", settings.quickActionLabel)
+        json.put("quickActionPackage", settings.quickActionPackage)
+        json.put("quickActionIcon", settings.quickActionIcon.name)
+        json.put("homeAddress", settings.homeAddress)
+        json.put("hiddenPackages", JSONArray(settings.hiddenPackages))
+        json.put("controlPanelPosition", settings.controlPanelPosition.name)
+        json.put("ignitionAutomationEnabled", settings.ignitionAutomationEnabled)
+        json.put("sdvcEnabled", settings.sdvcEnabled)
+        json.put("sdvcLevel", settings.sdvcLevel)
+        json.put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
+        json.put("use24HourClock", settings.use24HourClock)
+        return json.toString(2)
+    }
+
+    suspend fun importSettingsFromJson(jsonString: String): Boolean {
+        return try {
+            val json = JSONObject(jsonString)
+            context.dataStore.edit { prefs ->
+                if (json.has("userName")) prefs[Keys.USER_NAME] = json.getString("userName")
+                if (json.has("vehicleBrand")) prefs[Keys.VEHICLE_BRAND] = json.getString("vehicleBrand")
+                if (json.has("customLogoUri")) prefs[Keys.CUSTOM_LOGO_URI] = json.getString("customLogoUri")
+                if (json.has("themeMode")) prefs[Keys.THEME_MODE] = json.getString("themeMode")
+                if (json.has("accentColor")) prefs[Keys.ACCENT_COLOR] = json.getString("accentColor")
+                if (json.has("brightnessMode")) prefs[Keys.BRIGHTNESS_MODE] = json.getString("brightnessMode")
+                if (json.has("manualBrightness")) prefs[Keys.MANUAL_BRIGHTNESS] = json.getDouble("manualBrightness").toFloat()
+                if (json.has("mediaVolumePercent")) prefs[Keys.MEDIA_VOLUME_PERCENT] = json.getInt("mediaVolumePercent")
+                if (json.has("isMuted")) prefs[Keys.IS_MUTED] = json.getBoolean("isMuted")
+                if (json.has("favouritePackages")) {
+                    val arr = json.getJSONArray("favouritePackages")
+                    val list = (0 until arr.length()).map { arr.getString(it) }.take(6)
+                    prefs[Keys.FAVOURITE_PACKAGES] = list.joinToString(",")
+                }
+                if (json.has("dockSlotCount")) prefs[Keys.DOCK_SLOT_COUNT] = json.getInt("dockSlotCount").coerceIn(4, 6)
+                if (json.has("preferredNavPackage")) prefs[Keys.PREFERRED_NAV_PACKAGE] = json.getString("preferredNavPackage")
+                if (json.has("preferredMusicPackage")) prefs[Keys.PREFERRED_MUSIC_PACKAGE] = json.getString("preferredMusicPackage")
+                if (json.has("carModeEnabled")) prefs[Keys.CAR_MODE_ENABLED] = json.getBoolean("carModeEnabled")
+                if (json.has("keepScreenOn")) prefs[Keys.KEEP_SCREEN_ON] = json.getBoolean("keepScreenOn")
+                if (json.has("wallpaperMode")) prefs[Keys.WALLPAPER_MODE] = json.getString("wallpaperMode")
+                if (json.has("drawerSortAlphabetical")) prefs[Keys.DRAWER_SORT_ALPHABETICAL] = json.getBoolean("drawerSortAlphabetical")
+                if (json.has("includeSelfInDrawer")) prefs[Keys.INCLUDE_SELF_IN_DRAWER] = json.getBoolean("includeSelfInDrawer")
+                if (json.has("showGpsSpeed")) prefs[Keys.SHOW_GPS_SPEED] = json.getBoolean("showGpsSpeed")
+                if (json.has("speedUnit")) prefs[Keys.SPEED_UNIT] = json.getString("speedUnit")
+                if (json.has("temperatureUnit")) prefs[Keys.TEMPERATURE_UNIT] = json.getString("temperatureUnit")
+                if (json.has("quickActionType")) prefs[Keys.QUICK_ACTION_TYPE] = json.getString("quickActionType")
+                if (json.has("quickActionLabel")) prefs[Keys.QUICK_ACTION_LABEL] = json.getString("quickActionLabel")
+                if (json.has("quickActionPackage")) prefs[Keys.QUICK_ACTION_PACKAGE] = json.getString("quickActionPackage")
+                if (json.has("quickActionIcon")) prefs[Keys.QUICK_ACTION_ICON] = json.getString("quickActionIcon")
+                if (json.has("homeAddress")) prefs[Keys.HOME_ADDRESS] = json.getString("homeAddress")
+                if (json.has("hiddenPackages")) {
+                    val arr = json.getJSONArray("hiddenPackages")
+                    val list = (0 until arr.length()).map { arr.getString(it) }
+                    prefs[Keys.HIDDEN_PACKAGES] = list.joinToString(",")
+                }
+                if (json.has("controlPanelPosition")) prefs[Keys.CONTROL_PANEL_POSITION] = json.getString("controlPanelPosition")
+                if (json.has("ignitionAutomationEnabled")) prefs[Keys.IGNITION_AUTOMATION_ENABLED] = json.getBoolean("ignitionAutomationEnabled")
+                if (json.has("sdvcEnabled")) prefs[Keys.SDVC_ENABLED] = json.getBoolean("sdvcEnabled")
+                if (json.has("sdvcLevel")) prefs[Keys.SDVC_LEVEL] = json.getInt("sdvcLevel").coerceIn(1, 3)
+                if (json.has("hapticFeedbackEnabled")) prefs[Keys.HAPTIC_FEEDBACK_ENABLED] = json.getBoolean("hapticFeedbackEnabled")
+                if (json.has("use24HourClock")) prefs[Keys.USE_24_HOUR_CLOCK] = json.getBoolean("use24HourClock")
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 }

@@ -50,11 +50,13 @@ fun RoadlineApp(
     val isDark = when (settings.themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+        ThemeMode.AMOLED -> true
         ThemeMode.AUTO -> isSystemInDarkTheme()
     }
 
     RoadlineTheme(
-        themeMode = settings.themeMode
+        themeMode = settings.themeMode,
+        accentColor = settings.accentColor
     ) {
         val backStack = rememberNavBackStack(DashboardDestination)
 
@@ -79,8 +81,10 @@ fun RoadlineApp(
                         installedApps = installedApps,
                         greetingPrefix = viewModel.getGreetingPrefix(),
                         isDarkTheme = isDark,
-                        onWifiClick = { viewModel.openWifiSettings(context) },
-                        onBluetoothClick = { viewModel.openBluetoothSettings(context) },
+                        onWifiClick = { viewModel.toggleWifi(context) },
+                        onBluetoothClick = { viewModel.toggleBluetooth(context) },
+                        onHotspotClick = { viewModel.toggleHotspot(context) },
+                        onMobileDataClick = { viewModel.toggleMobileData(context) },
                         onBrightnessChange = { b: Float -> viewModel.setManualBrightness(b) },
                         onToggleAutoBrightness = {
                             val nextMode = if (settings.brightnessMode == BrightnessMode.AUTO) BrightnessMode.MANUAL else BrightnessMode.AUTO
@@ -91,11 +95,13 @@ fun RoadlineApp(
                         onThemeModeSelect = { tm: ThemeMode -> viewModel.setThemeMode(tm) },
                         onSettingsClick = { backStack.add(SettingsDestination) },
                         onQuickActionClick = { viewModel.executeQuickAction() },
+                        onOpenActiveNavigationClick = { viewModel.launchActiveNavigation() },
                         onGoHomeClick = { viewModel.launchNavigationHome() },
                         onSearchClick = { viewModel.launchNavigation("") },
                         onPlayPauseClick = { viewModel.mediaPlayPause() },
                         onSkipNextClick = { viewModel.mediaSkipNext() },
                         onSkipPreviousClick = { viewModel.mediaSkipPrevious() },
+                        onSeekToClick = { viewModel.mediaSeekTo(it) },
                         onOpenMusicAppClick = { viewModel.launchMusic() },
                         onGrantNotificationPermissionClick = { viewModel.openNotificationSettings() },
                         onAppClick = { pkg -> viewModel.launchApp(pkg) },
@@ -103,7 +109,9 @@ fun RoadlineApp(
                         onSetFavouriteSlot = { slot, pkg -> viewModel.setFavouriteApp(slot, pkg) },
                         onRemoveFavouriteSlot = { slot -> viewModel.removeFavouriteApp(slot) },
                         onSetPreferredNavApp = { pkg -> viewModel.setPreferredNavPackage(pkg) },
-                        onSetPreferredMusicApp = { pkg -> viewModel.setPreferredMusicPackage(pkg) }
+                        onSetPreferredMusicApp = { pkg -> viewModel.setPreferredMusicPackage(pkg) },
+                        onResetTrip = { viewModel.resetTrip() },
+                        onDismissStealthHud = { viewModel.dismissStealthHud() }
                     )
                 }
 
@@ -131,16 +139,19 @@ fun RoadlineApp(
                         installedApps = installedApps,
                         favouriteApps = favouriteApps,
                         greetingPrefix = viewModel.getGreetingPrefix(),
+                        status = systemStatus,
                         onBackToDashboard = { backStack.removeLastOrNull() },
                         onSetUserName = { viewModel.setUserName(it) },
                         onSetVehicleBrand = { viewModel.setVehicleBrand(it) },
                         onSetThemeMode = { viewModel.setThemeMode(it) },
+                        onSetAccentColor = { viewModel.setAccentColor(it) },
                         onSetBrightnessMode = { viewModel.setBrightnessMode(it) },
                         onSetManualBrightness = { viewModel.setManualBrightness(it) },
                         onSetMediaVolume = { viewModel.setMediaVolume(it) },
                         onToggleMute = { viewModel.toggleMute() },
                         onSetFavouriteSlot = { slot, pkg -> viewModel.setFavouriteApp(slot, pkg) },
                         onRemoveFavouriteSlot = { slot -> viewModel.removeFavouriteApp(slot) },
+                        onSetDockSlotCount = { viewModel.setDockSlotCount(it) },
                         onSetPreferredNavApp = { viewModel.setPreferredNavPackage(it) },
                         onSetPreferredMusicApp = { viewModel.setPreferredMusicPackage(it) },
                         onSetCarModeEnabled = { viewModel.setCarModeEnabled(it) },
@@ -155,10 +166,20 @@ fun RoadlineApp(
                         onResetCustomEmblem = { viewModel.resetCustomCarEmblem() },
                         onSetShowGpsSpeed = { viewModel.setShowGpsSpeed(it) },
                         onSetSpeedUnit = { viewModel.setSpeedUnit(it) },
+                        onSetTemperatureUnit = { viewModel.setTemperatureUnit(it) },
+                        onSetUse24HourClock = { viewModel.setUse24HourClock(it) },
+                        onSetControlPanelPosition = { viewModel.setControlPanelPosition(it) },
                         onSetQuickActionType = { viewModel.setQuickActionType(it) },
                         onSetQuickActionLabel = { viewModel.setQuickActionLabel(it) },
                         onSetQuickActionPackage = { viewModel.setQuickActionPackage(it) },
                         onSetQuickActionIcon = { viewModel.setQuickActionIcon(it) },
+                        onSetIgnitionAutomationEnabled = { viewModel.setIgnitionAutomationEnabled(it) },
+                        onSetSdvcEnabled = { viewModel.setSdvcEnabled(it) },
+                        onSetSdvcLevel = { viewModel.setSdvcLevel(it) },
+                        onSetHapticFeedbackEnabled = { viewModel.setHapticFeedbackEnabled(it) },
+                        onResetTrip = { viewModel.resetTrip() },
+                        onExportBackup = { viewModel.exportSettingsJson() },
+                        onImportBackup = { json, cb -> viewModel.importSettingsJson(json, cb) },
                         onOpenDefaultLauncherSettings = { viewModel.openDefaultLauncherSettings(context) },
                         onOpenAndroidSettings = { viewModel.openAndroidSettings(context) },
                         onOpenNotificationAccessSettings = { viewModel.openNotificationSettings() }

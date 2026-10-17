@@ -1,0 +1,132 @@
+package com.samsara.slatedrive.system
+
+import android.app.Notification
+import android.content.Context
+import android.service.notification.StatusBarNotification
+import android.util.Log
+import com.samsara.slatedrive.data.model.ManeuverType
+import com.samsara.slatedrive.data.model.NavigationGuidance
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class NavigationGuidanceHelper(private val context: Context) {
+
+    private val tag = "NavGuidanceHelper"
+    private val _guidance = MutableStateFlow(NavigationGuidance())
+    val guidance: StateFlow<NavigationGuidance> = _guidance.asStateFlow()
+
+    private var activeNavigationPackage: String? = null
+
+    fun start() {
+        MediaNotificationListenerService.onNotificationPostedListener = { sbn ->
+            handleNotificationPosted(sbn)
+        }
+        MediaNotificationListenerService.onNotificationRemovedListener = { sbn ->
+            handleNotificationRemoved(sbn)
+        }
+        checkExistingNotifications()
+    }
+
+    fun stop() {
+        MediaNotificationListenerService.onNotificationPostedListener = null
+        MediaNotificationListenerService.onNotificationRemovedListener = null
+    }
+
+    fun checkExistingNotifications() {
+        val instance = MediaNotificationListenerService.instance ?: return
+        try {
+            val activeList = instance.activeNotifications ?: return
+            for (sbn in activeList) {
+                if (isNavigationNotification(sbn)) {
+                    processNavigationNotification(sbn)
+                    break
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "Error querying active notifications: ${e.message}")
+        }
+    }
+
+    private fun handleNotificationPosted(sbn: StatusBarNotification) {
+        if (isNavigationNotification(sbn)) {
+            processNavigationNotification(sbn)
+        }
+    }
+
+    private fun handleNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.packageName == activeNavigationPackage) {
+            activeNavigationPackage = null
+            _guidance.value = NavigationGuidance(isActive = false)
+            Log.d(tag, "Navigation notification removed for ${sbn.packageName}")
+        }
+    }
+
+    private fun isNavigationNotification(sbn: StatusBarNotification): Boolean {
+        val notification = sbn.notification ?: return false
+        val category = notification.category
+        if (category == Notification.CATEGORY_NAVIGATION) return true
+
+        val pkg = sbn.packageName.lowercase()
+        val isKnownNav = pkg.contains("maps") || pkg.contains("waze") || pkg.contains("navigation") || pkg.contains("here")
+        if (isKnownNav) {
+            val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
+                    (notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0
+            val title = notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+            val text = notification.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+            if (isOngoing && (title.isNotBlank() || text.isNotBlank())) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun processNavigationNotification(sbn: StatusBarNotification) {
+        val notification = sbn.notification ?: return
+        val extras = notification.extras ?: return
+
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: ""
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim() ?: ""
+
+        val maneuver = parseManeuver(title, text)
+        val appName = try {
+            val appInfo = context.packageManager.getApplicationInfo(sbn.packageName, 0)
+            context.packageManager.getApplicationLabel(appInfo).toString()
+        } catch (e: Exception) {
+            sbn.packageName
+        }
+
+        activeNavigationPackage = sbn.packageName
+        _guidance.value = NavigationGuidance(
+            isActive = true,
+            packageName = sbn.packageName,
+            appName = appName,
+            title = title,
+            instruction = text,
+            subText = subText,
+            maneuverType = maneuver,
+            contentIntent = notification.contentIntent
+        )
+        Log.d(tag, "Navigation updated: $title | $text | maneuver=$maneuver")
+    }
+
+    companion object {
+        fun parseManeuver(title: String, text: String): ManeuverType {
+            val combined = "$title $text".lowercase()
+            return when {
+                combined.contains("u-turn") || combined.contains("uturn") -> ManeuverType.U_TURN
+                combined.contains("roundabout") || combined.contains("traffic circle") || combined.contains("rotary") -> ManeuverType.ROUNDABOUT
+                combined.contains("sharp left") -> ManeuverType.SHARP_LEFT
+                combined.contains("sharp right") -> ManeuverType.SHARP_RIGHT
+                combined.contains("slight left") || combined.contains("bear left") || combined.contains("keep left") || combined.contains("fork left") -> ManeuverType.SLIGHT_LEFT
+                combined.contains("slight right") || combined.contains("bear right") || combined.contains("keep right") || combined.contains("fork right") -> ManeuverType.SLIGHT_RIGHT
+                combined.contains("turn left") || combined.contains("left on") || combined.contains("left onto") || combined.contains("left") -> ManeuverType.TURN_LEFT
+                combined.contains("turn right") || combined.contains("right on") || combined.contains("right onto") || combined.contains("right") -> ManeuverType.TURN_RIGHT
+                combined.contains("straight") || combined.contains("continue") || combined.contains("ahead") || combined.contains("stay on") -> ManeuverType.STRAIGHT
+                combined.contains("destination") || combined.contains("arrive") || combined.contains("arrived") -> ManeuverType.DESTINATION
+                else -> ManeuverType.STRAIGHT
+            }
+        }
+    }
+}

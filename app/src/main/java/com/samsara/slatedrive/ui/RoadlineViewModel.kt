@@ -4,34 +4,44 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.AppInfo
 import com.samsara.slatedrive.data.model.BrightnessMode
+import com.samsara.slatedrive.data.model.ControlPanelPosition
 import com.samsara.slatedrive.data.model.MediaPlaybackState
+import com.samsara.slatedrive.data.model.NavigationGuidance
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
 import com.samsara.slatedrive.data.model.SpeedUnit
 import com.samsara.slatedrive.data.model.SystemStatus
+import com.samsara.slatedrive.data.model.TemperatureUnit
 import com.samsara.slatedrive.data.model.ThemeMode
 import com.samsara.slatedrive.data.model.VehicleBrand
+import com.samsara.slatedrive.data.model.VehicleMovementState
 import com.samsara.slatedrive.data.model.WallpaperMode
+import com.samsara.slatedrive.data.model.WeatherData
 import com.samsara.slatedrive.data.preferences.RoadlinePreferencesRepository
 import com.samsara.slatedrive.data.preferences.RoadlineSettings
 import com.samsara.slatedrive.system.AppDiscoveryManager
 import com.samsara.slatedrive.system.GpsSpeedManager
 import com.samsara.slatedrive.system.MediaSessionHelper
+import com.samsara.slatedrive.system.NavigationGuidanceHelper
 import com.samsara.slatedrive.system.SystemStatusMonitor
 import com.samsara.slatedrive.system.WeatherManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Calendar
@@ -42,22 +52,67 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
     val appDiscoveryManager = AppDiscoveryManager(application)
     val systemStatusMonitor = SystemStatusMonitor(application)
     val mediaSessionHelper = MediaSessionHelper(application)
+    val navigationGuidanceHelper = NavigationGuidanceHelper(application)
     val gpsSpeedManager = GpsSpeedManager(application)
     val weatherManager = WeatherManager(application, viewModelScope)
+
+    private val _isStealthHudActive = MutableStateFlow(false)
+    val isStealthHudActive: StateFlow<Boolean> = _isStealthHudActive.asStateFlow()
+
+    private var isSdvcBoosted = false
+    private var preSdvcVolume = 70
 
     val settings: StateFlow<RoadlineSettings> = preferencesRepository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, RoadlineSettings())
 
+    @Suppress("UNCHECKED_CAST")
     val systemStatus: StateFlow<SystemStatus> = combine(
-        systemStatusMonitor.systemStatus,
-        gpsSpeedManager.speedMps,
-        gpsSpeedManager.hasLocationFix,
-        weatherManager.weather
-    ) { baseStatus, speed, hasFix, weatherData ->
+        listOf(
+            systemStatusMonitor.systemStatus,
+            gpsSpeedManager.speedMps,
+            gpsSpeedManager.hasLocationFix,
+            weatherManager.weather,
+            gpsSpeedManager.bearingDegrees,
+            gpsSpeedManager.cardinalHeading,
+            gpsSpeedManager.hasBearing,
+            gpsSpeedManager.tripDistanceMeters,
+            gpsSpeedManager.tripDurationSeconds,
+            gpsSpeedManager.tripMaxSpeedMps,
+            gpsSpeedManager.tripAvgSpeedMps,
+            _isStealthHudActive,
+            navigationGuidanceHelper.guidance,
+            gpsSpeedManager.movementState
+        )
+    ) { array ->
+        val baseStatus = array[0] as SystemStatus
+        val speed = array[1] as? Float
+        val hasFix = array[2] as Boolean
+        val weatherData = array[3] as WeatherData
+        val bearing = array[4] as? Float
+        val heading = array[5] as String
+        val hasBearing = array[6] as Boolean
+        val tripDist = array[7] as Float
+        val tripDur = array[8] as Long
+        val tripMax = array[9] as Float
+        val tripAvg = array[10] as Float
+        val stealth = array[11] as Boolean
+        val navGuidance = array[12] as NavigationGuidance
+        val movementState = array[13] as VehicleMovementState
+
         baseStatus.copy(
             gpsSpeedMps = speed,
             hasGpsLocation = hasFix,
-            weather = weatherData
+            weather = weatherData,
+            bearingDegrees = bearing,
+            compassHeading = heading,
+            hasBearing = hasBearing,
+            tripDistanceMeters = tripDist,
+            tripDurationSeconds = tripDur,
+            tripMaxSpeedMps = tripMax,
+            tripAvgSpeedMps = tripAvg,
+            isStealthHudActive = stealth,
+            navigation = navGuidance,
+            movementState = movementState
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SystemStatus())
 
@@ -65,12 +120,13 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
 
     val installedApps: StateFlow<List<AppInfo>> = appDiscoveryManager.installedApps
 
-    // Combines settings and installed apps to produce the 4 slots
+    // Combines settings and installed apps to produce dynamic dock slots (4, 5, or 6 apps)
     val favouriteApps: StateFlow<List<AppInfo?>> = combine(settings, installedApps) { currentSettings, apps ->
         val result = mutableListOf<AppInfo?>()
         val favPackages = currentSettings.favouritePackages
+        val slotLimit = currentSettings.dockSlotCount
 
-        for (i in 0 until 4) {
+        for (i in 0 until slotLimit) {
             val pkg = favPackages.getOrNull(i)
             if (pkg != null && pkg.isNotBlank()) {
                 val app = apps.find { it.packageName == pkg } ?: appDiscoveryManager.getApp(pkg)
@@ -80,18 +136,71 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             }
         }
         result
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, listOf(null, null, null, null))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         appDiscoveryManager.start()
         systemStatusMonitor.start()
         mediaSessionHelper.start()
+        navigationGuidanceHelper.start()
         weatherManager.start()
 
         // Forward GPS location updates to weather manager
         viewModelScope.launch {
             gpsSpeedManager.lastLocation.collect { loc ->
                 weatherManager.onLocationUpdated(loc)
+            }
+        }
+
+        // Sync temperature unit setting to weather manager
+        viewModelScope.launch {
+            settings.collect { currentSettings ->
+                weatherManager.setTemperatureUnit(currentSettings.temperatureUnit)
+            }
+        }
+
+        // Sync 12h/24h clock setting to system status monitor
+        viewModelScope.launch {
+            settings.collect { currentSettings ->
+                systemStatusMonitor.set24HourClock(currentSettings.use24HourClock)
+            }
+        }
+
+        // Vehicle Power ACC / Ignition Automation
+        systemStatusMonitor.onPowerDisconnected = {
+            if (settings.value.ignitionAutomationEnabled) {
+                mediaSessionHelper.pause()
+                setKeepScreenOn(false)
+            }
+        }
+        systemStatusMonitor.onPowerConnected = {
+            if (settings.value.ignitionAutomationEnabled) {
+                setKeepScreenOn(true)
+            }
+        }
+
+        // Speed-Dependent Volume Control (SDVC)
+        viewModelScope.launch {
+            gpsSpeedManager.speedMps.collect { speedMps ->
+                val currentSpeed = speedMps ?: 0f
+                val currentSettings = settings.value
+                if (currentSettings.sdvcEnabled) {
+                    // ~60 km/h is 16.6 m/s
+                    if (currentSpeed >= 16.6f && !isSdvcBoosted && !currentSettings.isMuted) {
+                        val boost = currentSettings.sdvcLevel * 5
+                        preSdvcVolume = currentSettings.mediaVolumePercent
+                        val boosted = (preSdvcVolume + boost).coerceIn(0, 100)
+                        isSdvcBoosted = true
+                        systemStatusMonitor.setMediaVolumePercent(boosted)
+                        preferencesRepository.setMediaVolumePercent(boosted)
+                    } else if (currentSpeed <= 8.3f && isSdvcBoosted) { // ~30 km/h
+                        isSdvcBoosted = false
+                        systemStatusMonitor.setMediaVolumePercent(preSdvcVolume)
+                        preferencesRepository.setMediaVolumePercent(preSdvcVolume)
+                    }
+                } else {
+                    isSdvcBoosted = false
+                }
             }
         }
 
@@ -127,6 +236,7 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         appDiscoveryManager.stop()
         systemStatusMonitor.stop()
         mediaSessionHelper.stop()
+        navigationGuidanceHelper.stop()
         gpsSpeedManager.stop()
         weatherManager.stop()
     }
@@ -136,9 +246,31 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         systemStatusMonitor.updateTime()
         systemStatusMonitor.updateWifi()
         systemStatusMonitor.updateBluetooth()
+        systemStatusMonitor.updateHotspot()
+        systemStatusMonitor.updateMobileData()
         mediaSessionHelper.refresh()
+        navigationGuidanceHelper.checkExistingNotifications()
         if (settings.value.showGpsSpeed) {
             gpsSpeedManager.start(true)
+        }
+    }
+
+    fun launchActiveNavigation() {
+        val guidance = systemStatus.value.navigation
+        if (guidance.isActive) {
+            try {
+                if (guidance.contentIntent != null) {
+                    guidance.contentIntent.send()
+                } else if (guidance.packageName.isNotBlank()) {
+                    val intent = getApplication<Application>().packageManager.getLaunchIntentForPackage(guidance.packageName)
+                    intent?.let {
+                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        getApplication<Application>().startActivity(it)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("RoadlineViewModel", "Error launching active navigation intent: ${e.message}")
+            }
         }
     }
 
@@ -193,7 +325,7 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
                 destFile.delete()
             }
             preferencesRepository.setCustomLogoUri("")
-            preferencesRepository.setVehicleBrand(VehicleBrand.DEFAULT)
+            preferencesRepository.setVehicleBrand(VehicleBrand.NONE)
         } catch (e: Exception) {
             Log.e("RoadlineViewModel", "Failed to reset custom emblem: ${e.message}", e)
         }
@@ -232,11 +364,12 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setFavouriteApp(slotIndex: Int, packageName: String) = viewModelScope.launch {
+        val maxSlots = settings.value.dockSlotCount.coerceIn(4, 6)
         val currentFavs = settings.value.favouritePackages.toMutableList()
-        while (currentFavs.size < 4) {
+        while (currentFavs.size < maxSlots) {
             currentFavs.add("")
         }
-        if (slotIndex in 0..3) {
+        if (slotIndex in 0 until maxSlots) {
             currentFavs[slotIndex] = packageName
             preferencesRepository.setFavouritePackages(currentFavs)
         }
@@ -268,6 +401,10 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
 
     fun setWallpaperMode(mode: WallpaperMode) = viewModelScope.launch {
         preferencesRepository.setWallpaperMode(mode)
+    }
+
+    fun setControlPanelPosition(position: ControlPanelPosition) = viewModelScope.launch {
+        preferencesRepository.setControlPanelPosition(position)
     }
 
     fun setDrawerSortAlphabetical(alphabetical: Boolean) = viewModelScope.launch {
@@ -329,6 +466,59 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setAccentColor(accent: AccentColor) = viewModelScope.launch {
+        preferencesRepository.setAccentColor(accent)
+    }
+
+    fun setDockSlotCount(count: Int) = viewModelScope.launch {
+        preferencesRepository.setDockSlotCount(count)
+    }
+
+    fun setTemperatureUnit(unit: TemperatureUnit) = viewModelScope.launch {
+        preferencesRepository.setTemperatureUnit(unit)
+    }
+
+    fun setIgnitionAutomationEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setIgnitionAutomationEnabled(enabled)
+    }
+
+    fun setUse24HourClock(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setUse24HourClock(enabled)
+    }
+
+    fun setSdvcEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSdvcEnabled(enabled)
+    }
+
+    fun setSdvcLevel(level: Int) = viewModelScope.launch {
+        preferencesRepository.setSdvcLevel(level)
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setHapticFeedbackEnabled(enabled)
+    }
+
+    fun toggleStealthHud() {
+        _isStealthHudActive.value = !_isStealthHudActive.value
+    }
+
+    fun dismissStealthHud() {
+        _isStealthHudActive.value = false
+    }
+
+    fun resetTrip() {
+        gpsSpeedManager.resetTrip()
+    }
+
+    fun exportSettingsJson(): String {
+        return preferencesRepository.exportSettingsToJson(settings.value)
+    }
+
+    fun importSettingsJson(json: String, onComplete: (Boolean) -> Unit = {}) = viewModelScope.launch {
+        val success = preferencesRepository.importSettingsFromJson(json)
+        onComplete(success)
+    }
+
     fun executeQuickAction() {
         val current = settings.value
         when (current.quickActionType) {
@@ -342,6 +532,9 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             }
             QuickActionType.TOGGLE_MUTE -> {
                 toggleMute()
+            }
+            QuickActionType.TOGGLE_STEALTH_HUD -> {
+                toggleStealthHud()
             }
         }
     }
@@ -370,8 +563,30 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
     fun mediaPlayPause() = mediaSessionHelper.playPause()
     fun mediaSkipNext() = mediaSessionHelper.skipToNext()
     fun mediaSkipPrevious() = mediaSessionHelper.skipToPrevious()
+    fun mediaSeekTo(positionMs: Long) = mediaSessionHelper.seekTo(positionMs)
 
     fun openNotificationSettings() = mediaSessionHelper.openNotificationAccessSettings()
+
+    fun toggleWifi(context: Context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val intent = Intent(Settings.Panel.ACTION_WIFI).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } else {
+                val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+                if (wifiManager != null) {
+                    @Suppress("DEPRECATION")
+                    wifiManager.isWifiEnabled = !wifiManager.isWifiEnabled
+                } else {
+                    openWifiSettings(context)
+                }
+            }
+        } catch (e: Exception) {
+            openWifiSettings(context)
+        }
+    }
 
     fun openWifiSettings(context: Context) {
         try {
@@ -384,6 +599,27 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleBluetooth(context: Context) {
+        try {
+            val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+            val adapter = btManager?.adapter
+            if (adapter != null) {
+                @Suppress("MissingPermission", "DEPRECATION")
+                if (adapter.isEnabled) {
+                    @Suppress("MissingPermission")
+                    adapter.disable()
+                } else {
+                    @Suppress("MissingPermission")
+                    adapter.enable()
+                }
+            } else {
+                openBluetoothSettings(context)
+            }
+        } catch (e: Exception) {
+            openBluetoothSettings(context)
+        }
+    }
+
     fun openBluetoothSettings(context: Context) {
         try {
             val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
@@ -393,6 +629,114 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         } catch (e: Exception) {
             openAndroidSettings(context)
         }
+    }
+
+    fun toggleHotspot(context: Context) {
+        val current = systemStatus.value.isHotspotEnabled
+        val target = !current
+        var toggledDirectly = false
+
+        // 1. Attempt programmatic direct toggle
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val tetheringManager = context.getSystemService(Context.TETHERING_SERVICE)
+                if (tetheringManager != null) {
+                    if (!target) {
+                        // Turning off hotspot (TETHERING_WIFI = 0)
+                        val stopMethod = tetheringManager.javaClass.getMethod("stopTethering", Int::class.javaPrimitiveType)
+                        stopMethod.invoke(tetheringManager, 0)
+                        toggledDirectly = true
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.d("RoadlineViewModel", "TetheringManager stopTethering not available: ${e.message}")
+        }
+
+        if (!toggledDirectly) {
+            try {
+                val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+                val method = wifiManager?.javaClass?.getMethod(
+                    "setWifiApEnabled",
+                    android.net.wifi.WifiConfiguration::class.java,
+                    Boolean::class.javaPrimitiveType
+                )
+                if (method != null && wifiManager != null) {
+                    method.invoke(wifiManager, null, target)
+                    toggledDirectly = true
+                }
+            } catch (e: Exception) {
+                Log.d("RoadlineViewModel", "setWifiApEnabled direct toggle not permitted: ${e.message}")
+            }
+        }
+
+        // 2. If direct toggle succeeded, update state; otherwise open dedicated Hotspot settings
+        if (toggledDirectly) {
+            systemStatusMonitor.updateHotspot()
+        } else {
+            openHotspotSettings(context)
+        }
+    }
+
+    fun openHotspotSettings(context: Context) {
+        val tetherIntents = listOf(
+            Intent().setComponent(android.content.ComponentName("com.android.settings", "com.android.settings.TetherSettings")),
+            Intent("android.settings.TETHER_SETTINGS"),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS)
+        )
+        for (intent in tetherIntents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return
+            } catch (ignored: Exception) {}
+        }
+        openAndroidSettings(context)
+    }
+
+    fun toggleMobileData(context: Context) {
+        val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        var toggledDirectly = false
+
+        // 1. Attempt programmatic direct toggle
+        try {
+            val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                telephonyManager?.isDataEnabled ?: systemStatus.value.isMobileDataEnabled
+            } else {
+                systemStatus.value.isMobileDataEnabled
+            }
+            val target = !current
+            val method = telephonyManager?.javaClass?.getMethod("setDataEnabled", Boolean::class.javaPrimitiveType)
+            if (method != null && telephonyManager != null) {
+                method.invoke(telephonyManager, target)
+                toggledDirectly = true
+            }
+        } catch (e: Exception) {
+            Log.d("RoadlineViewModel", "setDataEnabled direct toggle not permitted: ${e.message}")
+        }
+
+        // 2. If direct toggle succeeded, update state; otherwise open dedicated Mobile Data settings
+        if (toggledDirectly) {
+            systemStatusMonitor.updateMobileData()
+        } else {
+            openMobileDataSettings(context)
+        }
+    }
+
+    fun openMobileDataSettings(context: Context) {
+        val mobileDataIntents = listOf(
+            Intent(Settings.ACTION_DATA_ROAMING_SETTINGS),
+            Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS),
+            Intent("android.settings.DATA_ROAMING_SETTINGS")
+        )
+        for (intent in mobileDataIntents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return
+            } catch (ignored: Exception) {}
+        }
+        openAndroidSettings(context)
     }
 
     fun openDefaultLauncherSettings(context: Context) {

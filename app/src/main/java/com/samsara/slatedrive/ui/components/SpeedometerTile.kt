@@ -1,0 +1,642 @@
+package com.samsara.slatedrive.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GpsOff
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.SystemStatus
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Standalone Speedometer Tile with dual Digital & Analog readouts,
+ * Digital Compass heading/bearing badge, and Trip Computer inspection.
+ */
+@Composable
+fun SpeedometerTile(
+    status: SystemStatus,
+    speedUnit: SpeedUnit = SpeedUnit.KM_H,
+    showGpsSpeed: Boolean = true,
+    onResetTrip: () -> Unit = {},
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    modifier: Modifier = Modifier
+) {
+    val rawMps = status.gpsSpeedMps ?: 0f
+    val currentSpeed = (rawMps * speedUnit.multiplier).toInt().coerceAtLeast(0)
+    val hasLock = status.hasGpsLocation
+    var showTripDialog by remember { mutableStateOf(false) }
+
+    if (showTripDialog) {
+        val distStr = formatTripDistance(status.tripDistanceMeters, speedUnit)
+        val durStr = formatTripDuration(status.tripDurationSeconds)
+        val maxSpeedUnit = (status.tripMaxSpeedMps * speedUnit.multiplier).toInt()
+        val avgSpeedUnit = (status.tripAvgSpeedMps * speedUnit.multiplier).toInt()
+
+        AlertDialog(
+            onDismissRequest = { showTripDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Trip Computer")
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Distance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(distStr, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Driving Time", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(durStr, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Max Speed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$maxSpeedUnit ${speedUnit.unitSymbol}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Avg Speed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$avgSpeedUnit ${speedUnit.unitSymbol}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onResetTrip()
+                        showTripDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Reset Trip")
+                }
+            },
+            dismissButton = {
+                FilledTonalButton(onClick = { showTripDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { showTripDialog = true }
+            .semantics { contentDescription = "Speedometer tile. Tap to open Trip Computer" },
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        if (isCompact) {
+            // Compact Mode: Text-only Speedometer Readout (Zero gauge canvas, pure text)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Header row: Label
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "SPEED",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Center: Big digital speed number + unit
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.clickable { showTripDialog = true }
+                ) {
+                    Text(
+                        text = "$currentSpeed",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 44.sp,
+                            letterSpacing = (-2).sp
+                        ),
+                        color = if (hasLock) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = speedUnit.unitSymbol.uppercase(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+
+                // Footer row: GPS status and Compass heading as pure text
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            hasLock      -> "GPS Locked"
+                            showGpsSpeed -> "GPS Searching"
+                            else         -> "GPS Inactive"
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = if (hasLock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (status.compassHeading.isNotBlank()) {
+                        Text(
+                            text = if (status.hasBearing && status.bearingDegrees != null)
+                                "${status.compassHeading} ${status.bearingDegrees.toInt()}°"
+                            else
+                                status.compassHeading,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            // Standard Tablet Mode: Dual Digital + MD3 Analog Speedometer Gauge & Divider
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left Side: Digital Readout & Status
+                Column(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    // Header badge
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (hasLock)
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            else
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (hasLock) Icons.Default.Speed else Icons.Default.GpsOff,
+                                    contentDescription = null,
+                                    tint = if (hasLock) MaterialTheme.colorScheme.primary
+                                           else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Speed",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    // Digital speed number + unit
+                    Column(
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showTripDialog = true }
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "$currentSpeed",
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 58.sp,
+                                    letterSpacing = (-2).sp
+                                ),
+                                color = if (hasLock) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = speedUnit.unitSymbol.uppercase(),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
+                        }
+                    }
+
+                    // GPS status badge & Compass badge
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // GPS status
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (hasLock) Color(0xFF4CAF50) else Color(0xFFFF9800))
+                            )
+                            Text(
+                                text = when {
+                                    hasLock      -> "GPS Locked"
+                                    showGpsSpeed -> "Searching…"
+                                    else         -> "GPS Inactive"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // Compass Badge
+                        if (status.compassHeading.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Navigation,
+                                        contentDescription = "Bearing",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .size(11.dp)
+                                            .rotate(status.bearingDegrees ?: 0f)
+                                    )
+                                    Text(
+                                        text = if (status.hasBearing && status.bearingDegrees != null)
+                                            "${status.compassHeading} ${status.bearingDegrees.toInt()}°"
+                                        else
+                                            status.compassHeading,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Vertical Divider
+                VerticalDivider(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    thickness = 1.dp
+                )
+
+                // Right Side: MD3 Analog Speedometer Gauge (0 to 240)
+                Box(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnalogSpeedometerGauge(
+                        currentSpeed = currentSpeed,
+                        speedUnit = speedUnit,
+                        isCompact = false,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Material Design 3 Analog Speedometer Gauge.
+ * Scale: 0 to 240 (automatically displaying MPH or KM/H).
+ * Renders an animated needle, active speed arc, MD3 ticks, numbers, and unit label.
+ */
+@Composable
+private fun AnalogSpeedometerGauge(
+    currentSpeed: Int,
+    speedUnit: SpeedUnit,
+    isCompact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val textMeasurer = rememberTextMeasurer()
+
+    // Smooth needle animation (0 to 240)
+    val animatedSpeed by animateFloatAsState(
+        targetValue = currentSpeed.toFloat().coerceIn(0f, 240f),
+        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+        label = "SpeedNeedleAnimation"
+    )
+
+    // MD3 Color Tokens
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val trackBackgroundColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val tickOutlineColor = MaterialTheme.colorScheme.outlineVariant
+    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val surfaceContainerColor = MaterialTheme.colorScheme.surfaceContainer
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val canvasSize = size.minDimension
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val strokeWidthPx = (if (isCompact) 6.dp else 9.dp).toPx()
+            val radius = (canvasSize / 2f) - strokeWidthPx - (if (isCompact) 12.dp else 16.dp).toPx()
+
+            val startAngle = 135f
+            val totalSweepAngle = 270f
+            val maxSpeed = 240f
+
+            // 1. Inactive background track arc (270 degrees)
+            drawArc(
+                color = trackBackgroundColor,
+                startAngle = startAngle,
+                sweepAngle = totalSweepAngle,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2, radius * 2),
+                style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
+            )
+
+            // 2. Active speed sweep arc
+            val activeSweep = (animatedSpeed / maxSpeed).coerceIn(0f, 1f) * totalSweepAngle
+            if (activeSweep > 0f) {
+                drawArc(
+                    color = primaryColor,
+                    startAngle = startAngle,
+                    sweepAngle = activeSweep,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = Size(radius * 2, radius * 2),
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
+                )
+            }
+
+            // 3. Ticks and Numerical markings (0 to 240)
+            val majorTickLength = (if (isCompact) 7.dp else 10.dp).toPx()
+            val minorTickLength = (if (isCompact) 4.dp else 6.dp).toPx()
+
+            // Minor ticks every 20 units
+            for (v in 0..240 step 20) {
+                val isMajor = (v % 40 == 0)
+                val tickFraction = v / maxSpeed
+                val tickAngleDeg = startAngle + tickFraction * totalSweepAngle
+                val tickRad = Math.toRadians(tickAngleDeg.toDouble())
+
+                val tickLen = if (isMajor) majorTickLength else minorTickLength
+                val innerR = radius - (strokeWidthPx / 2f) - 2f
+                val outerR = innerR - tickLen
+
+                val startX = center.x + innerR * cos(tickRad).toFloat()
+                val startY = center.y + innerR * sin(tickRad).toFloat()
+                val endX = center.x + outerR * cos(tickRad).toFloat()
+                val endY = center.y + outerR * sin(tickRad).toFloat()
+
+                val tickColor = if (v <= animatedSpeed) primaryColor else tickOutlineColor
+                val tickStroke = if (isMajor) (if (isCompact) 1.5.dp else 2.dp).toPx() else 1.dp.toPx()
+
+                drawLine(
+                    color = tickColor,
+                    start = Offset(startX, startY),
+                    end = Offset(endX, endY),
+                    strokeWidth = tickStroke,
+                    cap = StrokeCap.Round
+                )
+
+                // Numerical labels on major ticks (0, 40, 80, 120, 160, 200, 240)
+                if (isMajor) {
+                    val textRadius = outerR - (if (isCompact) 8.dp else 12.dp).toPx()
+                    val textX = center.x + textRadius * cos(tickRad).toFloat()
+                    val textY = center.y + textRadius * sin(tickRad).toFloat()
+
+                    val textLayout = textMeasurer.measure(
+                        text = "$v",
+                        style = TextStyle(
+                            fontSize = if (isCompact) 8.sp else 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = onSurfaceVariantColor
+                        )
+                    )
+
+                    drawText(
+                        textLayoutResult = textLayout,
+                        topLeft = Offset(
+                            textX - textLayout.size.width / 2f,
+                            textY - textLayout.size.height / 2f
+                        )
+                    )
+                }
+            }
+
+            // 4. Analog Needle (MD3 dynamic pointer)
+            val needleFraction = (animatedSpeed / maxSpeed).coerceIn(0f, 1f)
+            val needleAngleDeg = startAngle + needleFraction * totalSweepAngle
+            val needleRad = Math.toRadians(needleAngleDeg.toDouble())
+
+            val needleLength = radius - strokeWidthPx - 4f
+            val needleTip = Offset(
+                center.x + needleLength * cos(needleRad).toFloat(),
+                center.y + needleLength * sin(needleRad).toFloat()
+            )
+
+            // Needle pointer line
+            drawLine(
+                color = primaryColor,
+                start = center,
+                end = needleTip,
+                strokeWidth = (if (isCompact) 2.5.dp else 3.5.dp).toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // Center pivot outer ring
+            drawCircle(
+                color = surfaceContainerColor,
+                radius = (if (isCompact) 8.dp else 11.dp).toPx(),
+                center = center
+            )
+            // Center pivot inner cap
+            drawCircle(
+                color = primaryColor,
+                radius = (if (isCompact) 4.5.dp else 6.5.dp).toPx(),
+                center = center
+            )
+        }
+
+        // 5. Dial Center Unit Label (MD3 badge at bottom center of dial)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (isCompact) 4.dp else 8.dp)
+        ) {
+            Text(
+                text = speedUnit.unitSymbol.uppercase(),
+                style = (if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
+                    .copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+fun formatTripDistance(meters: Float, unit: SpeedUnit): String {
+    val km = meters / 1000f
+    return if (unit == SpeedUnit.MPH) {
+        val miles = km * 0.621371f
+        String.format(Locale.US, "%.1f mi", miles)
+    } else {
+        String.format(Locale.US, "%.1f km", km)
+    }
+}
+
+fun formatTripDuration(seconds: Long): String {
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val secs = seconds % 60
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, secs)
+    }
+}

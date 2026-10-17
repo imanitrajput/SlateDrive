@@ -38,7 +38,10 @@ enum class WeatherCondition {
 
 data class WeatherData(
     val temperature: Int = 22,
+    val minTemperature: Int? = null,
+    val maxTemperature: Int? = null,
     val unit: String = "°C",
+    val precipitationProbability: Int? = null,
     val condition: WeatherCondition = WeatherCondition.CLEAR_DAY,
     val conditionLabel: String = "Clear skies",
     val locationName: String = "Local Area",
@@ -47,15 +50,60 @@ data class WeatherData(
 
 data class SystemStatus(
     val timeFormatted: String = "10:24",
-    val dateFormatted: String = "Mon, 13 Oct",
+    val amPmFormatted: String = "AM",
+    val dateFormatted: String = "Thursday, 15 Oct",
     val isWifiConnected: Boolean = false,
     val wifiSsid: String = "Disconnected",
     val isBluetoothEnabled: Boolean = false,
     val isBluetoothConnected: Boolean = false,
+    val isHotspotEnabled: Boolean = false,
+    val isMobileDataEnabled: Boolean = false,
     val batteryPercent: Int = 100,
     val isCharging: Boolean = false,
     val gpsSpeedMps: Float? = null,
     val hasGpsLocation: Boolean = false,
-    val weather: WeatherData = WeatherData()
+    val compassHeading: String = "N",
+    val bearingDegrees: Float? = null,
+    val hasBearing: Boolean = false,
+    val tripDistanceMeters: Float = 0f,
+    val tripDurationSeconds: Long = 0L,
+    val tripMaxSpeedMps: Float = 0f,
+    val tripAvgSpeedMps: Float = 0f,
+    val isStealthHudActive: Boolean = false,
+    val weather: WeatherData = WeatherData(),
+    val navigation: NavigationGuidance = NavigationGuidance(),
+    val movementState: VehicleMovementState = VehicleMovementState.STATIONARY
 )
+
+enum class VehicleMovementState {
+    STATIONARY,
+    MOVING,
+    JUST_STOPPED
+}
+
+enum class ManeuverType {
+    STRAIGHT,
+    TURN_LEFT,
+    TURN_RIGHT,
+    SLIGHT_LEFT,
+    SLIGHT_RIGHT,
+    SHARP_LEFT,
+    SHARP_RIGHT,
+    U_TURN,
+    ROUNDABOUT,
+    DESTINATION,
+    UNKNOWN
+}
+
+data class NavigationGuidance(
+    val isActive: Boolean = false,
+    val packageName: String = "",
+    val appName: String = "",
+    val title: String = "",
+    val instruction: String = "",
+    val subText: String = "",
+    val maneuverType: ManeuverType = ManeuverType.UNKNOWN,
+    val contentIntent: android.app.PendingIntent? = null
+)
+
 

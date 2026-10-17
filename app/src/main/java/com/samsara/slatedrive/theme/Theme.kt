@@ -9,7 +9,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.ThemeMode
 
 val RoadlineDarkColorScheme: ColorScheme = darkColorScheme(
@@ -38,6 +40,39 @@ val RoadlineDarkColorScheme: ColorScheme = darkColorScheme(
     surfaceContainerHighest = DarkNavySurfaceContainerHighest,
     outline = DarkOutline,
     outlineVariant = DarkOutlineVariant,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
+    surfaceTint = DarkPrimary
+)
+
+val RoadlineAmoledColorScheme: ColorScheme = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = Color(0xFF1E293B),
+    onPrimaryContainer = Color(0xFFE2E8F0),
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = Color(0xFF1E293B),
+    onSecondaryContainer = Color(0xFFCBD5E1),
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = Color(0xFF1E293B),
+    onTertiaryContainer = Color(0xFFCBD5E1),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFF08080A),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF050508),
+    surfaceContainer = Color(0xFF0B0B0F),
+    surfaceContainerHigh = Color(0xFF131318),
+    surfaceContainerHighest = Color(0xFF1C1C23),
+    outline = Color(0xFF282832),
+    outlineVariant = Color(0xFF181820),
     error = DarkError,
     onError = DarkOnError,
     errorContainer = DarkErrorContainer,
@@ -81,6 +116,7 @@ val RoadlineLightColorScheme: ColorScheme = lightColorScheme(
 @Composable
 fun RoadlineTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
+    accentColor: AccentColor = AccentColor.SLATE_BLUE,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -88,16 +124,36 @@ fun RoadlineTheme(
     val isDark = when (themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+        ThemeMode.AMOLED -> true
         ThemeMode.AUTO -> systemInDark
     }
 
     val context = LocalContext.current
-    val colorScheme = when {
+    val baseScheme = when {
+        themeMode == ThemeMode.AMOLED -> RoadlineAmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         isDark -> RoadlineDarkColorScheme
         else -> RoadlineLightColorScheme
+    }
+
+    val colorScheme = if (accentColor != AccentColor.SLATE_BLUE) {
+        if (isDark) {
+            baseScheme.copy(
+                primary = Color(accentColor.primaryDark),
+                primaryContainer = Color(accentColor.containerDark),
+                surfaceTint = Color(accentColor.primaryDark)
+            )
+        } else {
+            baseScheme.copy(
+                primary = Color(accentColor.primaryLight),
+                primaryContainer = Color(accentColor.containerLight),
+                surfaceTint = Color(accentColor.primaryLight)
+            )
+        }
+    } else {
+        baseScheme
     }
 
     MaterialTheme(
@@ -111,8 +167,14 @@ fun RoadlineTheme(
 @Composable
 fun SlateDriveTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
+    accentColor: AccentColor = AccentColor.SLATE_BLUE,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    RoadlineTheme(themeMode = themeMode, dynamicColor = dynamicColor, content = content)
+    RoadlineTheme(
+        themeMode = themeMode,
+        accentColor = accentColor,
+        dynamicColor = dynamicColor,
+        content = content
+    )
 }

@@ -10,14 +10,27 @@ import android.os.Bundle
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.samsara.slatedrive.data.model.VehicleMovementState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class GpsSpeedManager(private val context: Context) {
 
     private val tag = "GpsSpeedManager"
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var stoppedJob: Job? = null
+    private var wasMoving = false
+
+    private val _movementState = MutableStateFlow(VehicleMovementState.STATIONARY)
+    val movementState: StateFlow<VehicleMovementState> = _movementState.asStateFlow()
 
     private val _speedMps = MutableStateFlow<Float?>(null)
     val speedMps: StateFlow<Float?> = _speedMps.asStateFlow()
@@ -28,16 +41,103 @@ class GpsSpeedManager(private val context: Context) {
     private val _lastLocation = MutableStateFlow<Location?>(null)
     val lastLocation: StateFlow<Location?> = _lastLocation.asStateFlow()
 
+    // Compass Telemetry
+    private val _bearingDegrees = MutableStateFlow<Float?>(null)
+    val bearingDegrees: StateFlow<Float?> = _bearingDegrees.asStateFlow()
+
+    private val _cardinalHeading = MutableStateFlow("N")
+    val cardinalHeading: StateFlow<String> = _cardinalHeading.asStateFlow()
+
+    private val _hasBearing = MutableStateFlow(false)
+    val hasBearing: StateFlow<Boolean> = _hasBearing.asStateFlow()
+
+    // Trip Computer Telemetry
+    private val _tripDistanceMeters = MutableStateFlow(0f)
+    val tripDistanceMeters: StateFlow<Float> = _tripDistanceMeters.asStateFlow()
+
+    private val _tripDurationSeconds = MutableStateFlow(0L)
+    val tripDurationSeconds: StateFlow<Long> = _tripDurationSeconds.asStateFlow()
+
+    private val _tripMaxSpeedMps = MutableStateFlow(0f)
+    val tripMaxSpeedMps: StateFlow<Float> = _tripMaxSpeedMps.asStateFlow()
+
+    private val _tripAvgSpeedMps = MutableStateFlow(0f)
+    val tripAvgSpeedMps: StateFlow<Float> = _tripAvgSpeedMps.asStateFlow()
+
+    private var previousTripLocation: Location? = null
+    private var tripStartTimeMs = 0L
     private var isListening = false
+
+    fun resetTrip() {
+        _tripDistanceMeters.value = 0f
+        _tripDurationSeconds.value = 0L
+        _tripMaxSpeedMps.value = 0f
+        _tripAvgSpeedMps.value = 0f
+        previousTripLocation = _lastLocation.value
+        tripStartTimeMs = if (_lastLocation.value != null) System.currentTimeMillis() else 0L
+    }
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             _hasLocationFix.value = true
+            val prev = _lastLocation.value
             _lastLocation.value = location
-            if (location.hasSpeed()) {
-                _speedMps.value = location.speed.coerceAtLeast(0f)
+
+            val currentSpeed = if (location.hasSpeed()) location.speed.coerceAtLeast(0f) else 0f
+            _speedMps.value = currentSpeed
+
+            // Update Vehicle Movement State
+            if (currentSpeed >= 1.4f) { // ~5 km/h
+                wasMoving = true
+                stoppedJob?.cancel()
+                stoppedJob = null
+                _movementState.value = VehicleMovementState.MOVING
+            } else if (currentSpeed < 0.8f) {
+                if (_movementState.value == VehicleMovementState.MOVING || wasMoving) {
+                    _movementState.value = VehicleMovementState.JUST_STOPPED
+                    wasMoving = false
+                    stoppedJob?.cancel()
+                    stoppedJob = scope.launch {
+                        delay(30_000L)
+                        if ((_speedMps.value ?: 0f) < 0.8f) {
+                            _movementState.value = VehicleMovementState.STATIONARY
+                        }
+                    }
+                }
+            }
+
+            // 1. Compass Bearing & Heading
+            if (location.hasBearing()) {
+                val bearing = ((location.bearing % 360f) + 360f) % 360f
+                _bearingDegrees.value = bearing
+                _cardinalHeading.value = computeCardinalDirection(bearing)
+                _hasBearing.value = true
+            }
+
+            // 2. Trip Computer Accumulation
+            if (tripStartTimeMs == 0L) {
+                tripStartTimeMs = System.currentTimeMillis()
             } else {
-                _speedMps.value = 0f
+                _tripDurationSeconds.value = (System.currentTimeMillis() - tripStartTimeMs) / 1000L
+            }
+
+            if (currentSpeed > _tripMaxSpeedMps.value) {
+                _tripMaxSpeedMps.value = currentSpeed
+            }
+
+            if (previousTripLocation != null && prev != null) {
+                val dist = prev.distanceTo(location)
+                // Filter out GPS jump noise when standing still (only count if speed > 0.4 m/s or accuracy allows)
+                if (dist in 1.0f..500.0f && currentSpeed > 0.3f) {
+                    val newTotal = _tripDistanceMeters.value + dist
+                    _tripDistanceMeters.value = newTotal
+                    val dur = _tripDurationSeconds.value
+                    if (dur > 0) {
+                        _tripAvgSpeedMps.value = newTotal / dur.toFloat()
+                    }
+                }
+            } else {
+                previousTripLocation = location
             }
         }
 
@@ -49,6 +149,24 @@ class GpsSpeedManager(private val context: Context) {
         override fun onProviderDisabled(provider: String) {
             _speedMps.value = null
             _hasLocationFix.value = false
+            _hasBearing.value = false
+            stoppedJob?.cancel()
+            _movementState.value = VehicleMovementState.STATIONARY
+            wasMoving = false
+        }
+    }
+
+    private fun computeCardinalDirection(degrees: Float): String {
+        return when (degrees) {
+            in 337.5f..360f, in 0f..22.5f -> "N"
+            in 22.5f..67.5f -> "NE"
+            in 67.5f..112.5f -> "E"
+            in 112.5f..157.5f -> "SE"
+            in 157.5f..202.5f -> "S"
+            in 202.5f..247.5f -> "SW"
+            in 247.5f..292.5f -> "W"
+            in 292.5f..337.5f -> "NW"
+            else -> "N"
         }
     }
 
@@ -111,6 +229,9 @@ class GpsSpeedManager(private val context: Context) {
             }
             isListening = false
         }
+        stoppedJob?.cancel()
+        _movementState.value = VehicleMovementState.STATIONARY
+        wasMoving = false
         _speedMps.value = null
         _hasLocationFix.value = false
     }

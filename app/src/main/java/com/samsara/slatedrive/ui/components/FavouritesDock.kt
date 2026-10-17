@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.samsara.slatedrive.data.model.AppInfo
 
 @Composable
@@ -51,9 +53,20 @@ fun FavouritesDock(
     onAddSlotClick: (Int) -> Unit,
     onEditFavouritesClick: () -> Unit,
     onAllAppsClick: () -> Unit,
+    hapticFeedbackEnabled: Boolean = true,
     isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
+    fun performHaptic() {
+        if (hapticFeedbackEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    val slotCount = favourites.size.coerceIn(4, 6)
+    val isDense = slotCount > 4
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -91,7 +104,10 @@ fun FavouritesDock(
 
                 // Edit Button
                 FilledTonalButton(
-                    onClick = onEditFavouritesClick,
+                    onClick = {
+                        performHaptic()
+                        onEditFavouritesClick()
+                    },
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(
@@ -104,27 +120,35 @@ fun FavouritesDock(
                 }
             }
 
-            // Tiles Row (4 favourite slots + 1 All Apps tile)
+            // Tiles Row (dynamic favourite slots + 1 All Apps tile)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 4 slots
-                for (i in 0 until 4) {
+                // Dynamic slots (4, 5, or 6)
+                for (i in 0 until slotCount) {
                     val app = favourites.getOrNull(i)
                     if (app != null) {
                         AppTileItem(
                             app = app,
-                            onClick = { onAppClick(app.packageName) },
+                            onClick = {
+                                performHaptic()
+                                onAppClick(app.packageName)
+                            },
                             isCompact = isCompact,
+                            isDense = isDense,
                             modifier = Modifier.weight(1f)
                         )
                     } else {
                         EmptyAppTileItem(
                             slotIndex = i,
-                            onClick = { onAddSlotClick(i) },
+                            onClick = {
+                                performHaptic()
+                                onAddSlotClick(i)
+                            },
                             isCompact = isCompact,
+                            isDense = isDense,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -133,7 +157,7 @@ fun FavouritesDock(
                 // Divider line between favourites and All Apps
                 Surface(
                     modifier = Modifier
-                        .height(if (isCompact) 52.dp else 70.dp)
+                        .height(if (isCompact) (if (isDense) 44.dp else 52.dp) else (if (isDense) 58.dp else 70.dp))
                         .width(1.dp)
                         .padding(horizontal = 4.dp),
                     color = MaterialTheme.colorScheme.outlineVariant
@@ -141,8 +165,12 @@ fun FavouritesDock(
 
                 // All Apps Tile
                 AllAppsTileItem(
-                    onClick = onAllAppsClick,
+                    onClick = {
+                        performHaptic()
+                        onAllAppsClick()
+                    },
                     isCompact = isCompact,
+                    isDense = isDense,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -155,10 +183,11 @@ fun AppTileItem(
     app: AppInfo,
     onClick: () -> Unit,
     isCompact: Boolean = false,
+    isDense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val tileSize = if (isCompact) 62.dp else 86.dp
-    val tileShape = if (isCompact) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+    val tileSize = if (isCompact) (if (isDense) 48.dp else 62.dp) else (if (isDense) 68.dp else 86.dp)
+    val tileShape = if (isCompact || isDense) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
 
     Column(
         modifier = modifier
@@ -173,10 +202,10 @@ fun AppTileItem(
             tileSize = tileSize,
             shape = tileShape
         )
-        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact || isDense) 4.dp else 8.dp))
         Text(
             text = app.label,
-            style = if (isCompact) MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = if (isCompact || isDense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -190,10 +219,11 @@ fun EmptyAppTileItem(
     slotIndex: Int,
     onClick: () -> Unit,
     isCompact: Boolean = false,
+    isDense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val tileSize = if (isCompact) 62.dp else 86.dp
-    val tileShape = if (isCompact) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+    val tileSize = if (isCompact) (if (isDense) 48.dp else 62.dp) else (if (isDense) 68.dp else 86.dp)
+    val tileShape = if (isCompact || isDense) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
 
     Column(
         modifier = modifier
@@ -214,14 +244,14 @@ fun EmptyAppTileItem(
                     imageVector = Icons.Default.Add,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(if (isCompact) 24.dp else 32.dp)
+                    modifier = Modifier.size(if (isCompact || isDense) 20.dp else 32.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact || isDense) 4.dp else 8.dp))
         Text(
-            text = "Add app",
-            style = if (isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            text = "Add",
+            style = if (isCompact || isDense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             textAlign = TextAlign.Center
@@ -233,10 +263,11 @@ fun EmptyAppTileItem(
 fun AllAppsTileItem(
     onClick: () -> Unit,
     isCompact: Boolean = false,
+    isDense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val tileSize = if (isCompact) 62.dp else 86.dp
-    val tileShape = if (isCompact) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+    val tileSize = if (isCompact) (if (isDense) 48.dp else 62.dp) else (if (isDense) 68.dp else 86.dp)
+    val tileShape = if (isCompact || isDense) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
 
     Column(
         modifier = modifier
@@ -257,14 +288,14 @@ fun AllAppsTileItem(
                     imageVector = Icons.Default.Apps,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(if (isCompact) 28.dp else 38.dp)
+                    modifier = Modifier.size(if (isCompact || isDense) 24.dp else 38.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact || isDense) 4.dp else 8.dp))
         Text(
             text = "All Apps",
-            style = if (isCompact) MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = if (isCompact || isDense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             textAlign = TextAlign.Center

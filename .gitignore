@@ -1,30 +1,60 @@
-*.iml
-.gradle
-/local.properties
-local.properties
-.idea/
-/.idea/
-.kotlin/
-.DS_Store
-/build
+# Gradle
+.gradle/
 build/
 */build/
+**/build/
+gradle-app.setting
+!gradle-wrapper.jar
+.gradletasknamecache
+
+# Local configuration
+local.properties
+/local.properties
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.navigation/
+
+# Kotlin
+.kotlin/
+*.kotlin_module
+
+# Android Build & Outputs
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+bin/
+gen/
 /captures
 .externalNativeBuild
 .cxx
 
-# Built binaries and packages
-*.apk
-*.aab
-*.ap_
-
-# Keystore / signing files
+# Keystores & Signing
 *.jks
 *.keystore
 
-# Profiler & logs
-*.hprof
+# Logs & Profiler
 *.log
+*.hprof
 
-# OS-specific
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+desktop.ini
+
+# Backup and temp files
+*.bak
+*.tmp
+*~
+*.swp

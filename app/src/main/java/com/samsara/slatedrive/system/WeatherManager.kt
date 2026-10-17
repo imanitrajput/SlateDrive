@@ -3,6 +3,7 @@ package com.samsara.slatedrive.system
 import android.content.Context
 import android.location.Location
 import android.util.Log
+import com.samsara.slatedrive.data.model.TemperatureUnit
 import com.samsara.slatedrive.data.model.WeatherCondition
 import com.samsara.slatedrive.data.model.WeatherData
 import kotlinx.coroutines.CoroutineScope
@@ -29,12 +30,28 @@ class WeatherManager(
 ) {
     private val tag = "WeatherManager"
 
+    private var temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS
+    private var rawTempC: Int = 22
+    private var rawMinC: Int? = 15
+    private var rawMaxC: Int? = 26
+    private var rawPrecipProb: Int? = null
+    private var rawCondition: WeatherCondition = WeatherCondition.CLEAR_DAY
+    private var rawConditionLabel: String = "Clear skies"
+    private var isLiveWeather: Boolean = false
+
     private val _weather = MutableStateFlow(getDefaultWeather())
     val weather: StateFlow<WeatherData> = _weather.asStateFlow()
 
     private var pollJob: Job? = null
     private var lastKnownLocation: Location? = null
     private var lastFetchTimeMs = 0L
+
+    fun setTemperatureUnit(unit: TemperatureUnit) {
+        if (temperatureUnit != unit) {
+            temperatureUnit = unit
+            updatePublishedWeather()
+        }
+    }
 
     fun start() {
         if (pollJob != null) return
@@ -74,7 +91,7 @@ class WeatherManager(
         val lon = loc?.longitude ?: 151.2093 // Fallback longitude
 
         try {
-            val urlString = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timezone=auto"
+            val urlString = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto"
             val url = URL(urlString)
             val connection = withContext(Dispatchers.IO) {
                 url.openConnection() as HttpURLConnection
@@ -93,37 +110,94 @@ class WeatherManager(
                 val tempC = current.getDouble("temperature_2m").roundToInt()
                 val code = current.getInt("weather_code")
 
+                var minC: Int? = null
+                var maxC: Int? = null
+                var precipProb: Int? = null
+
+                if (root.has("daily")) {
+                    val daily = root.getJSONObject("daily")
+                    if (daily.has("temperature_2m_min")) {
+                        val arr = daily.getJSONArray("temperature_2m_min")
+                        if (arr.length() > 0 && !arr.isNull(0)) {
+                            minC = arr.getDouble(0).roundToInt()
+                        }
+                    }
+                    if (daily.has("temperature_2m_max")) {
+                        val arr = daily.getJSONArray("temperature_2m_max")
+                        if (arr.length() > 0 && !arr.isNull(0)) {
+                            maxC = arr.getDouble(0).roundToInt()
+                        }
+                    }
+                    if (daily.has("precipitation_probability_max")) {
+                        val arr = daily.getJSONArray("precipitation_probability_max")
+                        if (arr.length() > 0 && !arr.isNull(0)) {
+                            precipProb = arr.getInt(0)
+                        }
+                    }
+                }
+
                 val isNight = isNightTime()
                 val (cond, label) = parseWmoWeatherCode(code, isNight)
 
-                _weather.value = WeatherData(
-                    temperature = tempC,
-                    unit = "°C",
-                    condition = cond,
-                    conditionLabel = label,
-                    locationName = if (loc != null) "Current GPS" else "Local",
-                    isLive = true
-                )
+                rawTempC = tempC
+                rawMinC = minC
+                rawMaxC = maxC
+                rawPrecipProb = precipProb
+                rawCondition = cond
+                rawConditionLabel = label
+                isLiveWeather = true
+
+                updatePublishedWeather()
                 lastFetchTimeMs = System.currentTimeMillis()
-                Log.d(tag, "Weather updated: $tempC°C, $label")
+                Log.d(tag, "Weather updated: $tempC°C (Min: $minC, Max: $maxC, Precip: $precipProb%), $label")
             } else {
                 Log.w(tag, "Weather fetch returned code ${connection.responseCode}")
             }
             connection.disconnect()
         } catch (e: Exception) {
             Log.d(tag, "Offline weather fallback used: ${e.message}")
-            // Keep existing weather or realistic offline default
             if (!_weather.value.isLive) {
                 _weather.value = getDefaultWeather()
             }
         }
     }
 
+    private fun updatePublishedWeather() {
+        val isFahr = temperatureUnit == TemperatureUnit.FAHRENHEIT
+        val currentTemp = if (isFahr) toFahrenheit(rawTempC) else rawTempC
+        val minTemp = rawMinC?.let { if (isFahr) toFahrenheit(it) else it }
+        val maxTemp = rawMaxC?.let { if (isFahr) toFahrenheit(it) else it }
+
+        _weather.value = WeatherData(
+            temperature = currentTemp,
+            minTemperature = minTemp,
+            maxTemperature = maxTemp,
+            unit = temperatureUnit.unitSymbol,
+            precipitationProbability = rawPrecipProb,
+            condition = rawCondition,
+            conditionLabel = rawConditionLabel,
+            locationName = if (lastKnownLocation != null) "Current GPS" else "Local",
+            isLive = isLiveWeather
+        )
+    }
+
+    private fun toFahrenheit(celsius: Int): Int {
+        return (celsius * 9.0 / 5.0 + 32.0).roundToInt()
+    }
+
     private fun getDefaultWeather(): WeatherData {
         val isNight = isNightTime()
+        val isFahr = temperatureUnit == TemperatureUnit.FAHRENHEIT
+        val baseC = if (isNight) 18 else 22
+        val minC = if (isNight) 14 else 17
+        val maxC = if (isNight) 22 else 27
+
         return WeatherData(
-            temperature = if (isNight) 18 else 22,
-            unit = "°C",
+            temperature = if (isFahr) toFahrenheit(baseC) else baseC,
+            minTemperature = if (isFahr) toFahrenheit(minC) else minC,
+            maxTemperature = if (isFahr) toFahrenheit(maxC) else maxC,
+            unit = temperatureUnit.unitSymbol,
+            precipitationProbability = 10,
             condition = if (isNight) WeatherCondition.CLEAR_NIGHT else WeatherCondition.CLEAR_DAY,
             conditionLabel = if (isNight) "Clear night" else "Sunny • Clear",
             locationName = "Local",

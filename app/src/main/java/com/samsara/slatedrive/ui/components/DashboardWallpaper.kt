@@ -17,6 +17,7 @@ import com.samsara.slatedrive.data.model.WallpaperMode
 fun DashboardWallpaper(
     mode: WallpaperMode,
     isDark: Boolean,
+    isAmoled: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -25,7 +26,7 @@ fun DashboardWallpaper(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (isDark && mode != WallpaperMode.SOLID_SURFACE) {
+        if (isDark && !isAmoled && mode != WallpaperMode.SOLID_SURFACE) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height

@@ -16,7 +16,8 @@ import com.samsara.slatedrive.ui.settings.SettingsScreen
 
 private val sampleStatus = SystemStatus(
     timeFormatted = "10:24",
-    dateFormatted = "Mon, 13 Oct",
+    amPmFormatted = "AM",
+    dateFormatted = "Thursday, 15 Oct",
     isWifiConnected = true,
     wifiSsid = "Home5G",
     isBluetoothEnabled = true,
@@ -27,7 +28,7 @@ private val sampleStatus = SystemStatus(
 
 private val sampleSettingsDark = RoadlineSettings(
     userName = "Anit",
-    vehicleBrand = VehicleBrand.FORD,
+    vehicleBrand = VehicleBrand.NONE,
     themeMode = ThemeMode.DARK,
     brightnessMode = BrightnessMode.AUTO,
     manualBrightness = 0.70f,

@@ -23,6 +23,8 @@ class MediaNotificationListenerService : NotificationListenerService() {
     companion object {
         var isServiceConnected = false
         var instance: MediaNotificationListenerService? = null
+        var onNotificationPostedListener: ((android.service.notification.StatusBarNotification) -> Unit)? = null
+        var onNotificationRemovedListener: ((android.service.notification.StatusBarNotification) -> Unit)? = null
     }
 
     override fun onListenerConnected() {
@@ -37,6 +39,16 @@ class MediaNotificationListenerService : NotificationListenerService() {
         isServiceConnected = false
         instance = null
         Log.d("MediaListenerService", "NotificationListenerService disconnected")
+    }
+
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {
+        super.onNotificationPosted(sbn)
+        sbn?.let { onNotificationPostedListener?.invoke(it) }
+    }
+
+    override fun onNotificationRemoved(sbn: android.service.notification.StatusBarNotification?) {
+        super.onNotificationRemoved(sbn)
+        sbn?.let { onNotificationRemovedListener?.invoke(it) }
     }
 }
 
@@ -101,6 +113,7 @@ class MediaSessionHelper(private val context: Context) {
     }
 
     fun stop() {
+        mainHandler.removeCallbacks(positionTickerRunnable)
         try {
             activeController?.unregisterCallback(controllerCallback)
             activeController = null
@@ -111,6 +124,34 @@ class MediaSessionHelper(private val context: Context) {
         } catch (e: Exception) {
             Log.w(tag, "Error stopping media session listener: ${e.message}")
         }
+    }
+
+    private val positionTickerRunnable = object : Runnable {
+        override fun run() {
+            val controller = activeController
+            val pbState = controller?.playbackState
+            if (pbState != null && pbState.state == PlaybackState.STATE_PLAYING) {
+                val estimatedPos = computeEstimatedPosition(pbState)
+                val dur = _playbackState.value.durationMs
+                val clamped = if (dur > 0) estimatedPos.coerceIn(0L, dur) else estimatedPos.coerceAtLeast(0L)
+                _playbackState.value = _playbackState.value.copy(positionMs = clamped)
+                mainHandler.postDelayed(this, 500L)
+            }
+        }
+    }
+
+    private fun computeEstimatedPosition(pbState: PlaybackState?): Long {
+        if (pbState == null) return 0L
+        val basePos = pbState.position
+        if (pbState.state == PlaybackState.STATE_PLAYING && pbState.playbackSpeed > 0f) {
+            val updateTime = pbState.lastPositionUpdateTime
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (updateTime > 0L) {
+                val elapsed = now - updateTime
+                return basePos + (elapsed * pbState.playbackSpeed).toLong()
+            }
+        }
+        return basePos
     }
 
     private fun findAndAttachController() {
@@ -162,6 +203,7 @@ class MediaSessionHelper(private val context: Context) {
             controller.registerCallback(controllerCallback)
             updateFromController()
         } else {
+            mainHandler.removeCallbacks(positionTickerRunnable)
             _playbackState.value = MediaPlaybackState(
                 isAvailable = false,
                 hasNotificationPermission = true
@@ -172,6 +214,7 @@ class MediaSessionHelper(private val context: Context) {
     private fun updateFromController() {
         val controller = activeController
         if (controller == null) {
+            mainHandler.removeCallbacks(positionTickerRunnable)
             _playbackState.value = MediaPlaybackState(
                 isAvailable = false,
                 hasNotificationPermission = true
@@ -183,7 +226,7 @@ class MediaSessionHelper(private val context: Context) {
         val pbState = controller.playbackState
 
         val isPlaying = pbState?.state == PlaybackState.STATE_PLAYING
-        val position = pbState?.position ?: 0L
+        val position = computeEstimatedPosition(pbState)
 
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
@@ -221,6 +264,11 @@ class MediaSessionHelper(private val context: Context) {
             isAvailable = isAvailable,
             hasNotificationPermission = true
         )
+
+        mainHandler.removeCallbacks(positionTickerRunnable)
+        if (isPlaying) {
+            mainHandler.postDelayed(positionTickerRunnable, 500L)
+        }
     }
 
     fun playPause() {
@@ -228,10 +276,18 @@ class MediaSessionHelper(private val context: Context) {
         val pbState = controller.playbackState
         val isPlaying = pbState?.state == PlaybackState.STATE_PLAYING
         if (isPlaying) {
-            controller.transportControls?.pause()
+            controller.transportControls.pause()
         } else {
-            controller.transportControls?.play()
+            controller.transportControls.play()
         }
+    }
+
+    fun pause() {
+        activeController?.transportControls?.pause()
+    }
+
+    fun play() {
+        activeController?.transportControls?.play()
     }
 
     fun skipToNext() {
@@ -243,6 +299,11 @@ class MediaSessionHelper(private val context: Context) {
     }
 
     fun seekTo(positionMs: Long) {
+        mainHandler.removeCallbacks(positionTickerRunnable)
         activeController?.transportControls?.seekTo(positionMs)
+        _playbackState.value = _playbackState.value.copy(positionMs = positionMs)
+        if (_playbackState.value.isPlaying) {
+            mainHandler.postDelayed(positionTickerRunnable, 500L)
+        }
     }
 }

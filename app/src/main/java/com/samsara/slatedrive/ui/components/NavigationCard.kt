@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,12 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,14 +37,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samsara.slatedrive.data.model.ManeuverType
+import com.samsara.slatedrive.data.model.NavigationGuidance
 
 @Composable
 fun NavigationCard(
+    guidance: NavigationGuidance = NavigationGuidance(),
+    onOpenActiveNavigationClick: () -> Unit = {},
     onGoHomeClick: () -> Unit,
     onSearchClick: () -> Unit,
     onSelectNavAppClick: () -> Unit,
@@ -47,53 +60,375 @@ fun NavigationCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxSize()
+            .then(
+                if (guidance.isActive) {
+                    Modifier.clickable(onClick = onOpenActiveNavigationClick)
+                } else {
+                    Modifier
+                }
+            ),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        Column(
-            modifier = Modifier.padding(if (isCompact) 8.dp else 18.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 14.dp)
+        if (guidance.isActive) {
+            // ── Dynamic Active Navigation Mode (Turn-by-Turn Instruction & Arrow) ──
+            ActiveNavigationContent(
+                guidance = guidance,
+                onOpenAppClick = onOpenActiveNavigationClick,
+                isCompact = isCompact
+            )
+        } else {
+            // ── Idle Mode: Go Home & Search Shortcuts ─────────────────────────
+            IdleNavigationContent(
+                homeAddress = homeAddress,
+                onGoHomeClick = onGoHomeClick,
+                onSearchClick = onSearchClick,
+                onSelectNavAppClick = onSelectNavAppClick,
+                isCompact = isCompact
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveNavigationContent(
+    guidance: NavigationGuidance,
+    onOpenAppClick: () -> Unit,
+    isCompact: Boolean
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(if (isCompact) 10.dp else 16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Header: App badge + Live Routing badge + Open App Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.NearMe,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(if (isCompact) 18.dp else 22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
-                    Text(
-                        text = "Navigation",
-                        style = (if (isCompact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                IconButton(
-                    onClick = onSelectNavAppClick,
-                    modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(if (isCompact) 24.dp else 28.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Configure navigation app",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Navigation,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(if (isCompact) 14.dp else 18.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = guidance.appName.ifBlank { "Navigation" },
+                    style = (if (isCompact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                        .copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                ) {
+                    Text(
+                        text = "ROUTING",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }
 
+            FilledTonalButton(
+                onClick = onOpenAppClick,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.height(if (isCompact) 28.dp else 32.dp)
+            ) {
+                Text(
+                    text = "Open App",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    modifier = Modifier.size(10.dp)
+                )
+            }
+        }
+
+        // Center: Maneuver Arrow + Instruction
+        val visual = maneuverVisualFor(guidance.maneuverType)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = if (isCompact) 4.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Maneuver Arrow Container
+            Surface(
+                shape = RoundedCornerShape(if (isCompact) 16.dp else 20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(if (isCompact) 52.dp else 68.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = visual.icon,
+                        contentDescription = guidance.maneuverType.name,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .size(if (isCompact) 32.dp else 44.dp)
+                            .rotate(visual.rotationDegrees)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(if (isCompact) 10.dp else 16.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                if (guidance.title.isNotBlank()) {
+                    Text(
+                        text = guidance.title,
+                        style = (if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+                            .copy(fontWeight = FontWeight.Bold, lineHeight = if (isCompact) 18.sp else 22.sp),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = guidance.instruction.ifBlank { "Follow route" },
+                    style = (if (isCompact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium)
+                        .copy(fontWeight = FontWeight.SemiBold, lineHeight = if (isCompact) 16.sp else 20.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Bottom: ETA & Distance Pill
+        if (guidance.subText.isNotBlank()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = guidance.subText,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = if (isCompact) 11.sp else 12.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else {
+            Spacer(modifier = Modifier.height(1.dp))
+        }
+    }
+}
+
+internal data class ManeuverVisual(val icon: ImageVector, val rotationDegrees: Float = 0f)
+
+internal fun maneuverVisualFor(type: ManeuverType): ManeuverVisual {
+    return when (type) {
+        ManeuverType.TURN_LEFT -> ManeuverVisual(Icons.Default.Navigation, -90f)
+        ManeuverType.TURN_RIGHT -> ManeuverVisual(Icons.Default.Navigation, 90f)
+        ManeuverType.SLIGHT_LEFT -> ManeuverVisual(Icons.Default.Navigation, -45f)
+        ManeuverType.SLIGHT_RIGHT -> ManeuverVisual(Icons.Default.Navigation, 45f)
+        ManeuverType.SHARP_LEFT -> ManeuverVisual(Icons.Default.Navigation, -135f)
+        ManeuverType.SHARP_RIGHT -> ManeuverVisual(Icons.Default.Navigation, 135f)
+        ManeuverType.U_TURN -> ManeuverVisual(Icons.Default.Navigation, 180f)
+        ManeuverType.ROUNDABOUT -> ManeuverVisual(Icons.Default.Refresh, 0f)
+        ManeuverType.DESTINATION -> ManeuverVisual(Icons.Default.Place, 0f)
+        ManeuverType.STRAIGHT -> ManeuverVisual(Icons.Default.Navigation, 0f)
+        ManeuverType.UNKNOWN -> ManeuverVisual(Icons.Default.Navigation, 0f)
+    }
+}
+
+@Composable
+private fun IdleNavigationContent(
+    homeAddress: String,
+    onGoHomeClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onSelectNavAppClick: () -> Unit,
+    isCompact: Boolean
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(if (isCompact) 10.dp else 16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.NearMe,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(if (isCompact) 18.dp else 22.dp)
+                )
+                Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
+                Text(
+                    text = "Navigation",
+                    style = (if (isCompact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
+                        .copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(
+                onClick = onSelectNavAppClick,
+                modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "Configure navigation app",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (isCompact) {
+            // Compact Mode: 2 action buttons next to each other horizontally for Home and Search
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Action 1: Go Home
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onGoHomeClick)
+                        .semantics { contentDescription = "Go Home shortcut, launches navigation home" },
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Home,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Home",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Action 2: Search Destination
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onSearchClick)
+                        .semantics { contentDescription = "Search destination shortcut, launches navigation destination search" },
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Search",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        } else {
+            // Standard Tablet Mode: 2 stacked action surfaces
             // Action 1: Go Home
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isCompact) 44.dp else 72.dp)
+                    .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(onClick = onGoHomeClick)
                     .semantics { contentDescription = "Go Home shortcut, launches navigation home" },
@@ -102,8 +437,8 @@ fun NavigationCard(
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (isCompact) 8.dp else 14.dp),
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -111,30 +446,30 @@ fun NavigationCard(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(if (isCompact) 32.dp else 48.dp)
+                            modifier = Modifier.size(42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Home,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(if (isCompact) 18.dp else 26.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(if (isCompact) 8.dp else 14.dp))
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
                                 text = "Go Home",
-                                style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = if (homeAddress.isNotBlank()) "Navigate to $homeAddress" else "Start navigation to home",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isCompact) 10.sp else 12.sp),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -142,16 +477,18 @@ fun NavigationCard(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (isCompact) 12.dp else 16.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Action 2: Search Destination
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isCompact) 44.dp else 72.dp)
+                    .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(onClick = onSearchClick)
                     .semantics { contentDescription = "Search destination shortcut, launches navigation destination search" },
@@ -160,8 +497,8 @@ fun NavigationCard(
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (isCompact) 8.dp else 14.dp),
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -169,27 +506,27 @@ fun NavigationCard(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(if (isCompact) 32.dp else 48.dp)
+                            modifier = Modifier.size(42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(if (isCompact) 18.dp else 26.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(if (isCompact) 8.dp else 14.dp))
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
                                 text = "Search",
-                                style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Find a place or address",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isCompact) 10.sp else 12.sp),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -198,30 +535,7 @@ fun NavigationCard(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (isCompact) 12.dp else 16.dp)
-                    )
-                }
-            }
-
-            // Footer note (only shown when not compact)
-            if (!isCompact) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Navigation starts when you tap a shortcut.\nNo map runs in the background.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

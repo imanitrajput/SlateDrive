@@ -19,12 +19,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apps
@@ -33,21 +39,30 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,6 +92,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,18 +100,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.AppInfo
 import com.samsara.slatedrive.data.model.BrightnessMode
+import com.samsara.slatedrive.data.model.ControlPanelPosition
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
 import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.SystemStatus
+import com.samsara.slatedrive.data.model.TemperatureUnit
 import com.samsara.slatedrive.data.model.ThemeMode
 import com.samsara.slatedrive.data.model.VehicleBrand
 import com.samsara.slatedrive.data.model.WallpaperMode
 import com.samsara.slatedrive.data.preferences.RoadlineSettings
 import com.samsara.slatedrive.ui.components.AppPickerSheet
 import com.samsara.slatedrive.ui.components.DrawableImage
+import com.samsara.slatedrive.ui.components.SlateSlider
 import com.samsara.slatedrive.ui.components.VehicleEmblem
+import com.samsara.slatedrive.ui.components.formatTripDistance
+import com.samsara.slatedrive.ui.components.formatTripDuration
 
 enum class SettingsTab(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     PERSONALISATION("Personalisation", Icons.Default.Palette),
@@ -112,16 +135,19 @@ fun SettingsScreen(
     installedApps: List<AppInfo>,
     favouriteApps: List<AppInfo?>,
     greetingPrefix: String,
+    status: SystemStatus = SystemStatus(),
     onBackToDashboard: () -> Unit,
     onSetUserName: (String) -> Unit,
     onSetVehicleBrand: (VehicleBrand) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAccentColor: (AccentColor) -> Unit = {},
     onSetBrightnessMode: (BrightnessMode) -> Unit,
     onSetManualBrightness: (Float) -> Unit,
     onSetMediaVolume: (Int) -> Unit,
     onToggleMute: () -> Unit,
     onSetFavouriteSlot: (Int, String) -> Unit,
     onRemoveFavouriteSlot: (Int) -> Unit,
+    onSetDockSlotCount: (Int) -> Unit = {},
     onSetPreferredNavApp: (String) -> Unit,
     onSetPreferredMusicApp: (String) -> Unit,
     onSetCarModeEnabled: (Boolean) -> Unit,
@@ -136,10 +162,20 @@ fun SettingsScreen(
     onResetCustomEmblem: () -> Unit = {},
     onSetShowGpsSpeed: (Boolean) -> Unit = {},
     onSetSpeedUnit: (SpeedUnit) -> Unit = {},
+    onSetTemperatureUnit: (TemperatureUnit) -> Unit = {},
+    onSetUse24HourClock: (Boolean) -> Unit = {},
+    onSetControlPanelPosition: (ControlPanelPosition) -> Unit = {},
     onSetQuickActionType: (QuickActionType) -> Unit = {},
     onSetQuickActionLabel: (String) -> Unit = {},
     onSetQuickActionPackage: (String) -> Unit = {},
     onSetQuickActionIcon: (QuickActionIcon) -> Unit = {},
+    onSetIgnitionAutomationEnabled: (Boolean) -> Unit = {},
+    onSetSdvcEnabled: (Boolean) -> Unit = {},
+    onSetSdvcLevel: (Int) -> Unit = {},
+    onSetHapticFeedbackEnabled: (Boolean) -> Unit = {},
+    onResetTrip: () -> Unit = {},
+    onExportBackup: () -> String = { "" },
+    onImportBackup: (String, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) },
     onOpenDefaultLauncherSettings: () -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
@@ -153,7 +189,8 @@ fun SettingsScreen(
     var isPickingQuickActionApp by remember { mutableStateOf(false) }
 
     Scaffold(
-        modifier = modifier.safeDrawingPadding(),
+        modifier = modifier,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Row(
@@ -174,24 +211,39 @@ fun SettingsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Header with Back Button
+                    // Header with Back Button and quick Android Settings shortcut
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        IconButton(onClick = onBackToDashboard) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Return to Dashboard",
-                                tint = MaterialTheme.colorScheme.onSurface
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onBackToDashboard) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Return to Dashboard",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Settings",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Settings",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        IconButton(
+                            onClick = onOpenAndroidSettings,
+                            modifier = Modifier.semantics { contentDescription = "Open Android System Settings" }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Open Android Settings",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
 
                     // Navigation Tabs
@@ -230,6 +282,42 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    // Android System Settings Shortcut Button in Navigation Rail
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onOpenAndroidSettings() }
+                            .semantics { contentDescription = "Open Android System Settings" },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = "Android Settings",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
 
@@ -248,6 +336,7 @@ fun SettingsScreen(
                             onSetUserName = onSetUserName,
                             onSetVehicleBrand = onSetVehicleBrand,
                             onSetThemeMode = onSetThemeMode,
+                            onSetAccentColor = onSetAccentColor,
                             onSetWallpaperMode = onSetWallpaperMode,
                             onUploadCustomEmblem = onUploadCustomEmblem,
                             onResetCustomEmblem = onResetCustomEmblem
@@ -263,6 +352,7 @@ fun SettingsScreen(
                                 activePickerTitle = "Choose App for Favourites Slot ${slot + 1}"
                             },
                             onRemoveFavourite = onRemoveFavouriteSlot,
+                            onSetDockSlotCount = onSetDockSlotCount,
                             onPickNav = {
                                 isPickingNav = true
                                 activePickerTitle = "Select Preferred Navigation App"
@@ -286,17 +376,26 @@ fun SettingsScreen(
                             onSetMediaVolume = onSetMediaVolume,
                             onToggleMute = onToggleMute,
                             onSetShowGpsSpeed = onSetShowGpsSpeed,
-                            onSetSpeedUnit = onSetSpeedUnit
+                            onSetSpeedUnit = onSetSpeedUnit,
+                            onSetTemperatureUnit = onSetTemperatureUnit,
+                            onSetUse24HourClock = onSetUse24HourClock,
+                            onSetSdvcEnabled = onSetSdvcEnabled,
+                            onSetSdvcLevel = onSetSdvcLevel,
+                            onSetHapticFeedbackEnabled = onSetHapticFeedbackEnabled
                         )
                     }
                     SettingsTab.BEHAVIOUR -> {
                         BehaviourSettingsPane(
                             settings = settings,
                             installedApps = installedApps,
+                            status = status,
+                            onSetControlPanelPosition = onSetControlPanelPosition,
                             onSetKeepScreenOn = onSetKeepScreenOn,
                             onSetQuickActionType = onSetQuickActionType,
                             onSetQuickActionLabel = onSetQuickActionLabel,
                             onSetQuickActionIcon = onSetQuickActionIcon,
+                            onSetIgnitionAutomationEnabled = onSetIgnitionAutomationEnabled,
+                            onResetTrip = onResetTrip,
                             onPickQuickActionApp = {
                                 isPickingQuickActionApp = true
                                 activePickerTitle = "Select Quick Action Application"
@@ -306,6 +405,8 @@ fun SettingsScreen(
                     }
                     SettingsTab.ABOUT -> {
                         AboutSettingsPane(
+                            onExportBackup = onExportBackup,
+                            onImportBackup = onImportBackup,
                             onOpenAndroidSettings = onOpenAndroidSettings,
                             onOpenNotificationAccess = onOpenNotificationAccessSettings
                         )
@@ -381,6 +482,7 @@ private fun PersonalisationSettingsPane(
     onSetUserName: (String) -> Unit,
     onSetVehicleBrand: (VehicleBrand) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAccentColor: (AccentColor) -> Unit,
     onSetWallpaperMode: (WallpaperMode) -> Unit,
     onUploadCustomEmblem: (Uri) -> Unit,
     onResetCustomEmblem: () -> Unit
@@ -388,7 +490,6 @@ private fun PersonalisationSettingsPane(
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     var nameInput by remember(settings.userName) { mutableStateOf(settings.userName) }
-    var brandDropdownExpanded by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -480,34 +581,28 @@ private fun PersonalisationSettingsPane(
                     )
                 }
 
-                ExposedDropdownMenuBox(
-                    expanded = brandDropdownExpanded,
-                    onExpandedChange = { brandDropdownExpanded = !brandDropdownExpanded }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedTextField(
-                        value = settings.vehicleBrand.displayName,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = brandDropdownExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                    FilterChip(
+                        selected = settings.vehicleBrand == VehicleBrand.NONE,
+                        onClick = { onSetVehicleBrand(VehicleBrand.NONE) },
+                        label = { Text("SlateDrive Logo (Default)") },
+                        leadingIcon = if (settings.vehicleBrand == VehicleBrand.NONE) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        shape = RoundedCornerShape(12.dp)
                     )
-                    ExposedDropdownMenu(
-                        expanded = brandDropdownExpanded,
-                        onDismissRequest = { brandDropdownExpanded = false }
-                    ) {
-                        VehicleBrand.values().forEach { brand ->
-                            DropdownMenuItem(
-                                text = { Text(brand.displayName) },
-                                onClick = {
-                                    onSetVehicleBrand(brand)
-                                    brandDropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
+                    FilterChip(
+                        selected = settings.vehicleBrand == VehicleBrand.CUSTOM,
+                        onClick = { onSetVehicleBrand(VehicleBrand.CUSTOM) },
+                        label = { Text("Custom Upload") },
+                        leadingIcon = if (settings.vehicleBrand == VehicleBrand.CUSTOM) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        shape = RoundedCornerShape(12.dp)
+                    )
                 }
 
                 if (settings.vehicleBrand == VehicleBrand.CUSTOM) {
@@ -556,10 +651,53 @@ private fun PersonalisationSettingsPane(
                         FilterChip(
                             selected = settings.themeMode == mode,
                             onClick = { onSetThemeMode(mode) },
-                            label = { Text(mode.name) },
+                            label = { Text(mode.displayName) },
                             leadingIcon = if (settings.themeMode == mode) {
                                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                             } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3b. Vehicle Interior Ambient Accent Color
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Interior Ambient Accent Color",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Personalise the in-vehicle UI accent lighting for buttons, gauges, and highlights",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AccentColor.values().forEach { accent ->
+                        val isSelected = settings.accentColor == accent
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSetAccentColor(accent) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(accent.primaryDark))
+                                )
+                            },
+                            label = { Text(accent.displayName) },
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
@@ -606,6 +744,7 @@ private fun ApplicationsSettingsPane(
     favouriteApps: List<AppInfo?>,
     onPickFavourite: (Int) -> Unit,
     onRemoveFavourite: (Int) -> Unit,
+    onSetDockSlotCount: (Int) -> Unit,
     onPickNav: () -> Unit,
     onPickMusic: () -> Unit,
     onSetDrawerSort: (Boolean) -> Unit,
@@ -741,19 +880,40 @@ private fun ApplicationsSettingsPane(
             }
         }
 
-        // 3. Favourites 4-Slot Manager
+        // 3. Favourites Dock Slots Manager (Configurable 4, 5, or 6 Apps)
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Favourites Dock Slots (4 Apps)",
+                    text = "Favourites Dock Slots",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                Text(
+                    text = "Configure how many application shortcut slots appear in the bottom favourites dock",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    listOf(4, 5, 6).forEach { count ->
+                        FilterChip(
+                            selected = settings.dockSlotCount == count,
+                            onClick = { onSetDockSlotCount(count) },
+                            label = { Text("$count Apps") },
+                            leadingIcon = if (settings.dockSlotCount == count) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
 
-                for (i in 0 until 4) {
+                for (i in 0 until settings.dockSlotCount) {
                     val app = favouriteApps.getOrNull(i)
                     Row(
                         modifier = Modifier
@@ -975,7 +1135,12 @@ private fun DisplaySoundSettingsPane(
     onSetMediaVolume: (Int) -> Unit,
     onToggleMute: () -> Unit,
     onSetShowGpsSpeed: (Boolean) -> Unit,
-    onSetSpeedUnit: (SpeedUnit) -> Unit
+    onSetSpeedUnit: (SpeedUnit) -> Unit,
+    onSetTemperatureUnit: (TemperatureUnit) -> Unit,
+    onSetUse24HourClock: (Boolean) -> Unit = {},
+    onSetSdvcEnabled: (Boolean) -> Unit,
+    onSetSdvcLevel: (Int) -> Unit,
+    onSetHapticFeedbackEnabled: (Boolean) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val context = LocalContext.current
@@ -1106,7 +1271,7 @@ private fun DisplaySoundSettingsPane(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Slider(
+                    SlateSlider(
                         value = settings.manualBrightness,
                         onValueChange = onSetManualBrightness,
                         valueRange = 0.05f..1.0f
@@ -1144,12 +1309,179 @@ private fun DisplaySoundSettingsPane(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Slider(
+                SlateSlider(
                     value = settings.mediaVolumePercent.toFloat(),
                     onValueChange = { onSetMediaVolume(it.toInt()) },
                     valueRange = 0f..100f,
                     enabled = !settings.isMuted
                 )
+            }
+        }
+
+        // 4. Weather Temperature Unit
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Weather Temperature Unit",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Select Celsius or Fahrenheit for weather tile forecasts and current conditions",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TemperatureUnit.values().forEach { unit ->
+                        FilterChip(
+                            selected = settings.temperatureUnit == unit,
+                            onClick = { onSetTemperatureUnit(unit) },
+                            label = { Text(unit.displayName) },
+                            leadingIcon = if (settings.temperatureUnit == unit) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4b. Clock Display Format (12-Hour vs 24-Hour)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Clock Display Format",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Choose between 12-Hour clock with AM/PM indicator or 24-Hour (HH:mm) military format",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FilterChip(
+                        selected = !settings.use24HourClock,
+                        onClick = { onSetUse24HourClock(false) },
+                        label = { Text("12-Hour (AM/PM)") },
+                        leadingIcon = if (!settings.use24HourClock) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    FilterChip(
+                        selected = settings.use24HourClock,
+                        onClick = { onSetUse24HourClock(true) },
+                        label = { Text("24-Hour (HH:mm)") },
+                        leadingIcon = if (settings.use24HourClock) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            }
+        }
+
+        // 5. Speed-Dependent Volume Control (SDVC)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Speed-Dependent Volume Control (SDVC)",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Automatically boost media volume at highway speeds to overcome road noise, and restore when stopped",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.sdvcEnabled,
+                        onCheckedChange = onSetSdvcEnabled
+                    )
+                }
+
+                if (settings.sdvcEnabled) {
+                    Text(
+                        text = "Compensation Level",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf(
+                            1 to "Subtle (+5%)",
+                            2 to "Balanced (+10%)",
+                            3 to "Dynamic (+15%)"
+                        ).forEach { (lvl, label) ->
+                            FilterChip(
+                                selected = settings.sdvcLevel == lvl,
+                                onClick = { onSetSdvcLevel(lvl) },
+                                label = { Text(label) },
+                                leadingIcon = if (settings.sdvcLevel == lvl) {
+                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Tactile Haptic Feedback
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tactile Haptic Feedback",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Vibrate subtly when pressing dock icons, connectivity buttons, and quick actions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.hapticFeedbackEnabled,
+                        onCheckedChange = onSetHapticFeedbackEnabled
+                    )
+                }
             }
         }
     }
@@ -1159,10 +1491,14 @@ private fun DisplaySoundSettingsPane(
 private fun BehaviourSettingsPane(
     settings: RoadlineSettings,
     installedApps: List<AppInfo>,
+    status: SystemStatus = SystemStatus(),
+    onSetControlPanelPosition: (ControlPanelPosition) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetQuickActionType: (QuickActionType) -> Unit,
     onSetQuickActionLabel: (String) -> Unit,
     onSetQuickActionIcon: (QuickActionIcon) -> Unit,
+    onSetIgnitionAutomationEnabled: (Boolean) -> Unit,
+    onResetTrip: () -> Unit,
     onPickQuickActionApp: () -> Unit,
     onOpenDefaultLauncher: () -> Unit
 ) {
@@ -1182,7 +1518,53 @@ private fun BehaviourSettingsPane(
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // 1. Quick Action Shortcut Configuration (Evolved from Car Mode)
+        // 1. Control Center Position (Driver Steering Side)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Control Center Position (Driver Steering Side)",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Position the quick control center pane closest to your steering wheel so shortcuts and sliders are within easy reach while driving.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ControlPanelPosition.values().forEach { position ->
+                        val isSelected = settings.controlPanelPosition == position
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSetControlPanelPosition(position) },
+                            label = {
+                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                    Text(
+                                        text = position.displayName,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                    Text(
+                                        text = position.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Quick Action Shortcut Configuration (Evolved from Car Mode)
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -1280,6 +1662,8 @@ private fun BehaviourSettingsPane(
                             QuickActionIcon.POWER -> Icons.Default.PowerSettingsNew
                             QuickActionIcon.SECURITY -> Icons.Default.Security
                             QuickActionIcon.MUSIC -> Icons.Default.MusicNote
+                            QuickActionIcon.COMPASS -> Icons.Default.Navigation
+                            QuickActionIcon.MOON -> Icons.Default.Nightlight
                         }
                         FilterChip(
                             selected = settings.quickActionIcon == iconOption,
@@ -1293,7 +1677,7 @@ private fun BehaviourSettingsPane(
             }
         }
 
-        // 2. Keep Screen On
+        // 3. Keep Screen On
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -1304,7 +1688,7 @@ private fun BehaviourSettingsPane(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Keep Screen On Permanently", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
                         Text("Prevents display from sleeping while dashboard is open (disabled by default)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1313,7 +1697,110 @@ private fun BehaviourSettingsPane(
             }
         }
 
-        // 3. Default Launcher
+        // 4. Vehicle Ignition Automation
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Vehicle Ignition Power Automation", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                        Text(
+                            "Automatically pauses media audio and releases screen keep-on when vehicle power (charger) is disconnected; restores keep-on when connected",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.ignitionAutomationEnabled,
+                        onCheckedChange = onSetIgnitionAutomationEnabled
+                    )
+                }
+            }
+        }
+
+        // 5. Trip Computer Session Summary
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("Trip Computer Statistics", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                    }
+                    OutlinedButton(onClick = onResetTrip, shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reset Trip")
+                    }
+                }
+
+                val distStr = formatTripDistance(status.tripDistanceMeters, settings.speedUnit)
+                val durStr = formatTripDuration(status.tripDurationSeconds)
+                val maxSpeed = (status.tripMaxSpeedMps * settings.speedUnit.multiplier).toInt()
+                val avgSpeed = (status.tripAvgSpeedMps * settings.speedUnit.multiplier).toInt()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Distance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(distStr, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Duration", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(durStr, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Top Speed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$maxSpeed ${settings.speedUnit.unitSymbol}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Avg Speed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$avgSpeed ${settings.speedUnit.unitSymbol}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Default Launcher
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -1337,16 +1824,63 @@ private fun BehaviourSettingsPane(
 
 @Composable
 private fun AboutSettingsPane(
+    onExportBackup: () -> String,
+    onImportBackup: (String, (Boolean) -> Unit) -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onOpenNotificationAccess: () -> Unit
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importJsonText by remember { mutableStateOf("") }
+
+    // File picker launcher for exporting configuration to a .json file
+    val exportFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = onExportBackup()
+                context.contentResolver.openOutputStream(uri)?.use { os ->
+                    os.write(json.toByteArray(Charsets.UTF_8))
+                    os.flush()
+                }
+                Toast.makeText(context, "Settings exported to file successfully!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to export file: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // File picker launcher for restoring configuration from a .json file
+    val importFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val content = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    stream.bufferedReader(Charsets.UTF_8).readText()
+                } ?: ""
+                if (content.isNotBlank()) {
+                    onImportBackup(content) { success ->
+                        if (success) {
+                            Toast.makeText(context, "Settings restored from file!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Invalid backup file format", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to read file: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = "About SlateDrive",
@@ -1354,34 +1888,170 @@ private fun AboutSettingsPane(
             color = MaterialTheme.colorScheme.onSurface
         )
 
+        // 1. App Info / Hero Card
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Application Version", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                Text("SlateDrive Car Launcher v1.0.0", style = MaterialTheme.typography.bodyMedium)
-                Text("Target Device: Android Tablet (16:10 Landscape Widescreen)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Package: com.samsara.slatedrive", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Target SDK: 36 (Android 16/17) • Min SDK: 26 (Android 8.0+)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Architecture: Jetpack Compose Material 3 Native Home Launcher", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.DirectionsCar,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column {
+                    Text(
+                        text = "SlateDrive",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Version 1.0.0 • In-Car Tablet Dashboard",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Landscape-first automotive infotainment interface for Android.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
+        // 2. Backup & Restore (File Export / Import & Clipboard fallback)
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Permissions & System Integrations", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column {
+                    Text(
+                        text = "Backup & Restore Configuration",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Export your vehicle brand, favorite apps, accent colors, and cockpit layouts to a file, or restore them anytime.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Primary File Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            exportFileLauncher.launch("slatedrive-backup.json")
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FileUpload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Export to File")
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            importFileLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FileDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Import from File")
+                    }
+                }
+
+                // Secondary Clipboard Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val json = onExportBackup()
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("SlateDrive Settings", json))
+                            Toast.makeText(context, "Settings JSON copied to clipboard", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Copy to Clipboard", style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            importJsonText = ""
+                            showImportDialog = true
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Paste from Clipboard", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
+        // 3. System Access & Integration Card
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "System Access",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Notification Listener Access", style = MaterialTheme.typography.bodyLarge)
-                        Text("Required for live MediaSession Now Playing controls", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Notification Listener Access", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                        Text("Required for live media controls and turn-by-turn guidance", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = onOpenNotificationAccess, shape = RoundedCornerShape(12.dp)) {
                         Text("Manage")
@@ -1393,9 +2063,9 @@ private fun AboutSettingsPane(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Android System Settings", style = MaterialTheme.typography.bodyLarge)
-                        Text("Open device system settings screen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Android System Settings", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                        Text("Open device-level connectivity and display settings", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = onOpenAndroidSettings, shape = RoundedCornerShape(12.dp)) {
                         Text("Open Settings")
@@ -1403,5 +2073,85 @@ private fun AboutSettingsPane(
                 }
             }
         }
+
+        // 4. Clean, Concise Driver Safety Notice
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = "Safety Notice",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = "Driver Safety Notice",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Configure launcher preferences only when safely parked. GPS speed telemetry is provided for auxiliary convenience; always defer to your vehicle's instrument cluster and posted speed limits.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text("Restore Settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Paste the exported JSON settings payload below to restore your launcher configuration.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = importJsonText,
+                        onValueChange = { importJsonText = it },
+                        placeholder = { Text("Paste JSON here...") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onImportBackup(importJsonText) { success ->
+                            if (success) {
+                                Toast.makeText(context, "Settings restored successfully!", Toast.LENGTH_SHORT).show()
+                                showImportDialog = false
+                            } else {
+                                Toast.makeText(context, "Invalid JSON backup format", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    enabled = importJsonText.isNotBlank()
+                ) {
+                    Text("Restore")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showImportDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
