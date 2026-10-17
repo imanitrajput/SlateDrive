@@ -16,7 +16,7 @@
 ## Highlights
 
 * **Full-Screen Bento Grid**: Symmetrical 16:10 automotive cockpit layout with personalized driver greetings and custom vehicle badge support.
-* **Telemetry & Instruments**: Digital and analog speedometer (**km/h** & **mph**), GPS compass, live weather, and a tap-anywhere **Trip Computer**.
+* **Telemetry & Instruments**: Digital and analog speedometer (**km/h** & **mph**), GPS compass, live weather, and a **Trip Computer**.
 * **Turn-by-Turn Navigation**: Background integration (Google Maps, Waze) displaying live maneuvers, distance, ETA, and natural multi-line street guidance; transforms into quick shortcuts (**Go Home** / **Search**) when idle.
 * **Now Playing Media**: Track metadata, album artwork, enlarged MD3 transport controls, and an interactive 500ms live scrubbing seekbar.
 * **Ergonomic Cockpit Controls**: Toggle between **LHD (Left-Hand Drive)** and **RHD (Right-Hand Drive)** to place controls closest to your steering wheel.
@@ -53,3 +53,4 @@
 ## License
 
 Private repository. All rights reserved.
+"# SlateDrive" 
