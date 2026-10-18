@@ -95,6 +95,7 @@ fun DashboardScreen(
     onToggleMute: () -> Unit,
     onThemeModeSelect: (com.samsara.slatedrive.data.model.ThemeMode) -> Unit,
     onSettingsClick: () -> Unit,
+    onEditFavouritesClick: () -> Unit = onSettingsClick,
     onQuickActionClick: () -> Unit = {},
     onCarModeClick: () -> Unit = onQuickActionClick,
     onOpenActiveNavigationClick: () -> Unit = {},
@@ -371,7 +372,7 @@ fun DashboardScreen(
                                 selectedSlotIndex = slot
                                 activePicker = PickerType.FAVOURITE_SLOT
                             },
-                            onEditFavouritesClick = onSettingsClick,
+                            onEditFavouritesClick = onEditFavouritesClick,
                             onAllAppsClick = onAllAppsClick,
                             hapticFeedbackEnabled = settings.hapticFeedbackEnabled,
                             isCompact = isCompactHeight,

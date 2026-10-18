@@ -1,5 +1,8 @@
 package com.samsara.slatedrive.ui.drawer
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -23,8 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Tune
@@ -34,6 +40,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,7 +87,7 @@ fun AppDrawerScreen(
     var searchQuery by remember { mutableStateOf("") }
     var isManageMode by remember { mutableStateOf(false) }
     var showHiddenOnly by remember { mutableStateOf(false) }
-    var appToHideDialog by remember { mutableStateOf<AppInfo?>(null) }
+    var selectedAppForOptions by remember { mutableStateOf<AppInfo?>(null) }
 
     val processedApps = remember(
         installedApps,
@@ -113,35 +120,159 @@ fun AppDrawerScreen(
         }
     }
 
-    if (appToHideDialog != null) {
-        val targetApp = appToHideDialog!!
+    if (selectedAppForOptions != null) {
+        val targetApp = selectedAppForOptions!!
         val isCurrentlyHidden = hiddenPackages.contains(targetApp.packageName)
+        val isSelf = targetApp.packageName == context.packageName
+        val canUninstall = !targetApp.isSystemApp && !isSelf
+
         AlertDialog(
-            onDismissRequest = { appToHideDialog = null },
-            title = {
-                Text(if (isCurrentlyHidden) "Unhide App" else "Hide App")
-            },
-            text = {
-                Text(
-                    if (isCurrentlyHidden)
-                        "Unhide \"${targetApp.label}\" to show it again in the main All Apps drawer?"
-                    else
-                        "Hide \"${targetApp.label}\" from the All Apps drawer? You can still unhide it anytime from Manage mode or in Settings."
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onToggleHideApp(targetApp.packageName)
-                        appToHideDialog = null
-                    }
+            onDismissRequest = { selectedAppForOptions = null },
+            icon = {
+                Surface(
+                    modifier = Modifier.size(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
-                    Text(if (isCurrentlyHidden) "Unhide" else "Hide")
+                    Box(contentAlignment = Alignment.Center) {
+                        DrawableImage(
+                            drawable = targetApp.icon,
+                            contentDescription = targetApp.label,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
                 }
             },
+            title = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = targetApp.label,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = targetApp.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    if (targetApp.isSystemApp) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            Text(
+                                text = "System Application",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // 1. Open App
+                    FilledTonalButton(
+                        onClick = {
+                            val pkg = targetApp.packageName
+                            selectedAppForOptions = null
+                            onAppClick(pkg)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Launch,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open App")
+                    }
+
+                    // 2. App Info
+                    FilledTonalButton(
+                        onClick = {
+                            val pkg = targetApp.packageName
+                            selectedAppForOptions = null
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", pkg, null)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("App Info")
+                    }
+
+                    // 3. Hide / Unhide
+                    FilledTonalButton(
+                        onClick = {
+                            val pkg = targetApp.packageName
+                            selectedAppForOptions = null
+                            onToggleHideApp(pkg)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isCurrentlyHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (isCurrentlyHidden) "Unhide from Drawer" else "Hide from Drawer")
+                    }
+
+                    // 4. Uninstall Option
+                    if (canUninstall) {
+                        Button(
+                            onClick = {
+                                val pkg = targetApp.packageName
+                                selectedAppForOptions = null
+                                val uninstallIntent = Intent(Intent.ACTION_DELETE).apply {
+                                    data = Uri.parse("package:$pkg")
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                runCatching { context.startActivity(uninstallIntent) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Uninstall App")
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { appToHideDialog = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { selectedAppForOptions = null }) {
+                    Text("Close")
                 }
             }
         )
@@ -351,7 +482,7 @@ fun AppDrawerScreen(
                             },
                             onLongClick = {
                                 if (!isManageMode) {
-                                    appToHideDialog = app
+                                    selectedAppForOptions = app
                                 }
                             }
                         )

@@ -5,4 +5,4 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object DashboardDestination : NavKey
 @Serializable data object AppDrawerDestination : NavKey
-@Serializable data object SettingsDestination : NavKey
+@Serializable data class SettingsDestination(val initialTab: String = "PERSONALISATION") : NavKey

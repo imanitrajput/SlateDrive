@@ -179,9 +179,10 @@ fun SettingsScreen(
     onOpenDefaultLauncherSettings: () -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
+    initialTab: SettingsTab = SettingsTab.PERSONALISATION,
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableStateOf(SettingsTab.PERSONALISATION) }
+    var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
     var activePickerTitle by remember { mutableStateOf<String?>(null) }
     var activePickerSlot by remember { mutableStateOf<Int?>(null) }
     var isPickingNav by remember { mutableStateOf(false) }
@@ -211,39 +212,26 @@ fun SettingsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Header with Back Button and quick Android Settings shortcut
+                    // Header with Back Button
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBackToDashboard) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Return to Dashboard",
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Settings",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenAndroidSettings,
-                            modifier = Modifier.semantics { contentDescription = "Open Android System Settings" }
-                        ) {
+                        IconButton(onClick = onBackToDashboard) {
                             Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Open Android Settings",
-                                tint = MaterialTheme.colorScheme.primary
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Return to Dashboard",
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
 
                     // Navigation Tabs

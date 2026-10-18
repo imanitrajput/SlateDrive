@@ -93,7 +93,8 @@ fun RoadlineApp(
                         onVolumeChange = { v: Int -> viewModel.setMediaVolume(v) },
                         onToggleMute = { viewModel.toggleMute() },
                         onThemeModeSelect = { tm: ThemeMode -> viewModel.setThemeMode(tm) },
-                        onSettingsClick = { backStack.add(SettingsDestination) },
+                        onSettingsClick = { backStack.add(SettingsDestination()) },
+                        onEditFavouritesClick = { backStack.add(SettingsDestination("APPLICATIONS")) },
                         onQuickActionClick = { viewModel.executeQuickAction() },
                         onOpenActiveNavigationClick = { viewModel.launchActiveNavigation() },
                         onGoHomeClick = { viewModel.launchNavigationHome() },
@@ -133,13 +134,19 @@ fun RoadlineApp(
                     )
                 }
 
-                entry<SettingsDestination> {
+                entry<SettingsDestination> { destination ->
+                    val targetTab = try {
+                        com.samsara.slatedrive.ui.settings.SettingsTab.valueOf(destination.initialTab)
+                    } catch (_: Exception) {
+                        com.samsara.slatedrive.ui.settings.SettingsTab.PERSONALISATION
+                    }
                     SettingsScreen(
                         settings = settings,
                         installedApps = installedApps,
                         favouriteApps = favouriteApps,
                         greetingPrefix = viewModel.getGreetingPrefix(),
                         status = systemStatus,
+                        initialTab = targetTab,
                         onBackToDashboard = { backStack.removeLastOrNull() },
                         onSetUserName = { viewModel.setUserName(it) },
                         onSetVehicleBrand = { viewModel.setVehicleBrand(it) },
