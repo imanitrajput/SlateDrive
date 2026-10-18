@@ -26,22 +26,25 @@ fun DashboardWallpaper(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if ((isDark || isAmoled) && mode != WallpaperMode.SOLID_SURFACE) {
+        if (mode != WallpaperMode.SOLID_SURFACE) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
 
-                // Base subtle gradient for Deep Navy Infotainment mode
+                // Base subtle gradient for Deep Navy / Daytime Infotainment mode
                 if (mode == WallpaperMode.DEFAULT_DARK_NAVY) {
-                    val baseColors = if (isAmoled) {
-                        listOf(
+                    val baseColors = when {
+                        isAmoled -> listOf(
                             Color(0xFF0D1B2A),
                             Color(0xFF000000)
                         )
-                    } else {
-                        listOf(
+                        isDark -> listOf(
                             Color(0xFF14233C),
                             Color(0xFF090E1A)
+                        )
+                        else -> listOf(
+                            Color(0xFFDBEAFE),
+                            Color(0xFFF1F5F9)
                         )
                     }
                     drawRect(
@@ -54,8 +57,17 @@ fun DashboardWallpaper(
                 }
 
                 // Refined infotainment wave curves (static, hardware accelerated, zero battery draw)
-                val waveAlpha1 = if (isAmoled) 0.25f else 0.35f
-                val waveAlpha2 = if (isAmoled) 0.15f else 0.20f
+                val (waveColor1, waveEnd1, waveAlpha1) = when {
+                    isAmoled -> Triple(Color(0xFF1E3A8A), Color(0xFF000000), 0.25f)
+                    isDark -> Triple(Color(0xFF1E3A8A), Color(0xFF0F172A).copy(alpha = 0.1f), 0.35f)
+                    else -> Triple(Color(0xFF2563EB), Color(0xFFDBEAFE).copy(alpha = 0.05f), 0.18f)
+                }
+
+                val (waveColor2, waveEnd2, waveAlpha2) = when {
+                    isAmoled -> Triple(Color(0xFF2563EB), Color(0xFF000000), 0.15f)
+                    isDark -> Triple(Color(0xFF2563EB), Color(0xFF0F172A).copy(alpha = 0.05f), 0.20f)
+                    else -> Triple(Color(0xFF3B82F6), Color.Transparent, 0.12f)
+                }
 
                 val wavePath1 = Path().apply {
                     moveTo(w * 0.45f, 0f)
@@ -71,8 +83,8 @@ fun DashboardWallpaper(
                     path = wavePath1,
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF1E3A8A).copy(alpha = waveAlpha1),
-                            if (isAmoled) Color(0xFF000000) else Color(0xFF0F172A).copy(alpha = 0.1f)
+                            waveColor1.copy(alpha = waveAlpha1),
+                            waveEnd1
                         ),
                         start = Offset(w * 0.5f, 0f),
                         end = Offset(w, h * 0.3f)
@@ -93,8 +105,8 @@ fun DashboardWallpaper(
                     path = wavePath2,
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF2563EB).copy(alpha = waveAlpha2),
-                            if (isAmoled) Color(0xFF000000) else Color(0xFF0F172A).copy(alpha = 0.05f)
+                            waveColor2.copy(alpha = waveAlpha2),
+                            waveEnd2
                         ),
                         start = Offset(w * 0.6f, 0f),
                         end = Offset(w, h * 0.5f)
