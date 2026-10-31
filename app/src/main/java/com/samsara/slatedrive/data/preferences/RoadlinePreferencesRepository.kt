@@ -30,7 +30,8 @@ import java.io.IOException
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "roadline_settings")
 
 data class RoadlineSettings(
-    val userName: String = "Anit",
+    val userName: String = "User",
+    val hasCompletedOnboarding: Boolean = false,
     val vehicleBrand: VehicleBrand = VehicleBrand.NONE,
     val customLogoUri: String = "",
     val themeMode: ThemeMode = ThemeMode.DARK,
@@ -101,6 +102,7 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val SDVC_LEVEL = intPreferencesKey("sdvc_level")
         val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
         val USE_24_HOUR_CLOCK = booleanPreferencesKey("use_24_hour_clock")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
     }
 
     val settingsFlow: Flow<RoadlineSettings> = context.dataStore.data
@@ -209,7 +211,8 @@ class RoadlinePreferencesRepository(private val context: Context) {
             }
 
             RoadlineSettings(
-                userName = prefs[Keys.USER_NAME] ?: "Anit",
+                userName = prefs[Keys.USER_NAME] ?: "User",
+                hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
                 vehicleBrand = brand,
                 customLogoUri = prefs[Keys.CUSTOM_LOGO_URI] ?: "",
                 themeMode = theme,
@@ -479,6 +482,12 @@ class RoadlinePreferencesRepository(private val context: Context) {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_COMPLETED_ONBOARDING] = completed
         }
     }
 }

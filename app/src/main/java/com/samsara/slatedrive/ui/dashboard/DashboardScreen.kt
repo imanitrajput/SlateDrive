@@ -115,10 +115,17 @@ fun DashboardScreen(
     onSetPreferredMusicApp: (String) -> Unit,
     onResetTrip: () -> Unit = {},
     onDismissStealthHud: () -> Unit = {},
+    onCompleteWelcomePrompt: (String) -> Unit = {},
+    onSkipWelcomePrompt: () -> Unit = {},
+    onOpenDefaultLauncherSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { /* Location permission updated */ }
 
     var activePicker by remember { mutableStateOf(PickerType.NONE) }
     var selectedSlotIndex by remember { mutableStateOf(0) }
@@ -128,6 +135,29 @@ fun DashboardScreen(
 
     // Pager state for adaptive smaller screen layout
     val pagerState = rememberPagerState(pageCount = { 2 })
+
+    // Welcome Onboarding Dialog for new users
+    if (!settings.hasCompletedOnboarding) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val hasLocationPerm = remember(status) {
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_FINE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+
+        com.samsara.slatedrive.ui.components.WelcomeOnboardingDialog(
+            onComplete = onCompleteWelcomePrompt,
+            onSkipNotNow = onSkipWelcomePrompt,
+            onGrantLocationPermission = {
+                locationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            },
+            onGrantMediaAccess = onGrantNotificationPermissionClick,
+            onOpenDefaultLauncherSettings = onOpenDefaultLauncherSettings,
+            hasLocationPermission = hasLocationPerm,
+            hasMediaPermission = playbackState.hasNotificationPermission
+        )
+    }
 
     // Auto-scroll to Navigation & Media page if routing becomes active
     LaunchedEffect(status.navigation.isActive) {

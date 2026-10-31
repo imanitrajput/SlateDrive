@@ -293,6 +293,17 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         preferencesRepository.setUserName(name)
     }
 
+    fun completeWelcomePrompt(enteredName: String) = viewModelScope.launch {
+        val nameToSave = enteredName.trim().ifBlank { "User" }
+        preferencesRepository.setUserName(nameToSave)
+        preferencesRepository.setHasCompletedOnboarding(true)
+    }
+
+    fun skipWelcomePrompt() = viewModelScope.launch {
+        preferencesRepository.setUserName("User")
+        preferencesRepository.setHasCompletedOnboarding(true)
+    }
+
     fun setVehicleBrand(brand: VehicleBrand) = viewModelScope.launch {
         preferencesRepository.setVehicleBrand(brand)
     }

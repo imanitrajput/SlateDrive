@@ -112,7 +112,10 @@ fun RoadlineApp(
                         onSetPreferredNavApp = { pkg -> viewModel.setPreferredNavPackage(pkg) },
                         onSetPreferredMusicApp = { pkg -> viewModel.setPreferredMusicPackage(pkg) },
                         onResetTrip = { viewModel.resetTrip() },
-                        onDismissStealthHud = { viewModel.dismissStealthHud() }
+                        onDismissStealthHud = { viewModel.dismissStealthHud() },
+                        onCompleteWelcomePrompt = { enteredName -> viewModel.completeWelcomePrompt(enteredName) },
+                        onSkipWelcomePrompt = { viewModel.skipWelcomePrompt() },
+                        onOpenDefaultLauncherSettings = { viewModel.openDefaultLauncherSettings(context) }
                     )
                 }
 

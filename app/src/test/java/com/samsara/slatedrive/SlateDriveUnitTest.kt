@@ -22,7 +22,8 @@ class SlateDriveUnitTest {
     @Test
     fun defaultSettings_haveExpectedValues() {
         val settings = RoadlineSettings()
-        assertEquals("Anit", settings.userName)
+        assertEquals("User", settings.userName)
+        assertFalse(settings.hasCompletedOnboarding)
         assertEquals(VehicleBrand.NONE, settings.vehicleBrand)
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(AccentColor.SLATE_BLUE, settings.accentColor)

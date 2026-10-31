@@ -27,7 +27,8 @@ private val sampleStatus = SystemStatus(
 )
 
 private val sampleSettingsDark = RoadlineSettings(
-    userName = "Anit",
+    userName = "User",
+    hasCompletedOnboarding = true,
     vehicleBrand = VehicleBrand.NONE,
     themeMode = ThemeMode.DARK,
     brightnessMode = BrightnessMode.AUTO,
