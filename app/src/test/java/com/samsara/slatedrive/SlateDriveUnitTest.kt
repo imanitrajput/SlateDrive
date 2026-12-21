@@ -282,8 +282,60 @@ class SlateDriveUnitTest {
             com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 1 km", "At the roundabout, take the 2nd exit")
         )
         assertEquals(
-            com.samsara.slatedrive.data.model.ManeuverType.SLIGHT_LEFT,
+            com.samsara.slatedrive.data.model.ManeuverType.FORK_LEFT,
             com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Keep left", "Fork left to stay on I-95")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.FORK_RIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 500 m", "Take the fork right")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.MERGE_LEFT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 200 m", "Merge left onto highway")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.MERGE_RIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 200 m", "Merge right onto M1")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.RAMP_RIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 400 m", "Take the exit ramp on the right")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.RAMP_LEFT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 400 m", "Off-ramp left toward CBD")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.ROUNDABOUT_RIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Roundabout", "At the roundabout, turn right")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.ROUNDABOUT_LEFT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Roundabout", "At the roundabout, turn left")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.ROUNDABOUT_STRAIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Roundabout", "Continue straight through the roundabout")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.END_OF_ROAD_LEFT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 100 m", "At the end of the road, turn left")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.END_OF_ROAD_RIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("In 100 m", "At the T-junction, turn right")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.DESTINATION_RIGHT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Arrived", "Your destination is on the right")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.DESTINATION_LEFT,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Arrived", "Your destination is on the left")
+        )
+        assertEquals(
+            com.samsara.slatedrive.data.model.ManeuverType.DEPART,
+            com.samsara.slatedrive.system.NavigationGuidanceHelper.parseManeuver("Depart", "Start driving north")
         )
         assertEquals(
             com.samsara.slatedrive.data.model.ManeuverType.SLIGHT_RIGHT,
@@ -341,5 +393,10 @@ class SlateDriveUnitTest {
         // Date full day name and DD MMM test
         val dateFormatted = java.text.SimpleDateFormat("EEEE, dd MMM", java.util.Locale.US).format(testDate)
         assertEquals("Thursday, 15 Oct", dateFormatted)
+    }
+
+    @Test
+    fun onboardingNameTimeout_isTenSeconds() {
+        assertEquals(10, com.samsara.slatedrive.ui.components.NAME_INPUT_TIMEOUT_SECONDS)
     }
 }

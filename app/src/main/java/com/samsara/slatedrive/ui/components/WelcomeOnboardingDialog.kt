@@ -27,6 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +35,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
+
+const val NAME_INPUT_TIMEOUT_SECONDS = 10
 
 @Composable
 fun WelcomeOnboardingDialog(
@@ -61,6 +66,19 @@ fun WelcomeOnboardingDialog(
 ) {
     var step by remember { mutableIntStateOf(1) }
     var enteredName by remember { mutableStateOf("") }
+    var hasUserInput by remember { mutableStateOf(false) }
+    var remainingSeconds by remember { mutableIntStateOf(NAME_INPUT_TIMEOUT_SECONDS) }
+
+    LaunchedEffect(step, hasUserInput) {
+        if (step == 1 && !hasUserInput) {
+            remainingSeconds = NAME_INPUT_TIMEOUT_SECONDS
+            while (remainingSeconds > 0) {
+                delay(1000L)
+                remainingSeconds--
+            }
+            onSkipNotNow()
+        }
+    }
 
     Dialog(
         onDismissRequest = { /* Require explicit action */ },
@@ -118,8 +136,16 @@ fun WelcomeOnboardingDialog(
                     when (targetStep) {
                         1 -> Step1DriverName(
                             enteredName = enteredName,
-                            onNameChange = { enteredName = it },
+                            remainingSeconds = remainingSeconds,
+                            showCountdown = !hasUserInput,
+                            onNameChange = { value ->
+                                if (value.isNotEmpty()) {
+                                    hasUserInput = true
+                                }
+                                enteredName = value
+                            },
                             onNext = {
+                                hasUserInput = true
                                 val finalName = enteredName.trim().ifBlank { "User" }
                                 enteredName = finalName
                                 step = 2
@@ -149,6 +175,8 @@ fun WelcomeOnboardingDialog(
 @Composable
 private fun Step1DriverName(
     enteredName: String,
+    remainingSeconds: Int,
+    showCountdown: Boolean,
     onNameChange: (String) -> Unit,
     onNext: () -> Unit,
     onNotNow: () -> Unit
@@ -183,6 +211,24 @@ private fun Step1DriverName(
             ),
             modifier = Modifier.fillMaxWidth()
         )
+
+        if (showCountdown) {
+            Spacer(modifier = Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = { remainingSeconds / NAME_INPUT_TIMEOUT_SECONDS.toFloat() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "No input detected — setting name to 'User' in ${remainingSeconds}s",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 

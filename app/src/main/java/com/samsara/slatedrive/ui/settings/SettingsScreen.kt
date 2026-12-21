@@ -509,7 +509,7 @@ private fun PersonalisationSettingsPane(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Preview: \"$greetingPrefix, ${nameInput.ifBlank { "Driver" }}\"",
+                    text = "Preview: \"$greetingPrefix, ${nameInput.ifBlank { "User" }}\"",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -529,7 +529,7 @@ private fun PersonalisationSettingsPane(
                     Button(
                         onClick = {
                             onSetUserName(nameInput)
-                            val nameToShow = nameInput.ifBlank { "Driver" }
+                            val nameToShow = nameInput.ifBlank { "User" }
                             Toast.makeText(context, "Display name saved: $nameToShow", Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(14.dp)
@@ -1911,7 +1911,7 @@ private fun AboutSettingsPane(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Version 1.0.0 • In-Car Tablet Dashboard",
+                        text = "Version 1.1.0 • In-Car Tablet Dashboard",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -2062,7 +2062,98 @@ private fun AboutSettingsPane(
             }
         }
 
-        // 4. Clean, Concise Driver Safety Notice
+        // 4. Open Source Credits Card
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Credits & Open Source",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "SlateDrive on GitHub",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Open source • MIT License\ngithub.com/imanitrajput/SlateDrive",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/imanitrajput/SlateDrive")
+                                ).apply {
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Open")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Mapbox Directions Icons",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Turn-by-turn navigation icons (CC0 1.0 Public Domain)\ngithub.com/mapbox/directions-icons",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/mapbox/directions-icons")
+                                ).apply {
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("View")
+                    }
+                }
+            }
+        }
+
+        // 5. Clean, Concise Driver Safety Notice
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,

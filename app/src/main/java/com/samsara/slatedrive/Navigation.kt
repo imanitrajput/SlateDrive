@@ -33,6 +33,7 @@ fun RoadlineApp(
 ) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
+    val isSettingsLoaded by viewModel.isSettingsLoaded.collectAsState()
     val systemStatus by viewModel.systemStatus.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val favouriteApps by viewModel.favouriteApps.collectAsState()
@@ -59,6 +60,14 @@ fun RoadlineApp(
         accentColor = settings.accentColor
     ) {
         val backStack = rememberNavBackStack(DashboardDestination)
+
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            viewModel.homeNavigationEvent.collect {
+                while (backStack.size > 1) {
+                    backStack.removeLastOrNull()
+                }
+            }
+        }
 
         BackHandler(enabled = backStack.size > 1) {
             backStack.removeLastOrNull()
@@ -115,7 +124,8 @@ fun RoadlineApp(
                         onDismissStealthHud = { viewModel.dismissStealthHud() },
                         onCompleteWelcomePrompt = { enteredName -> viewModel.completeWelcomePrompt(enteredName) },
                         onSkipWelcomePrompt = { viewModel.skipWelcomePrompt() },
-                        onOpenDefaultLauncherSettings = { viewModel.openDefaultLauncherSettings(context) }
+                        onOpenDefaultLauncherSettings = { viewModel.openDefaultLauncherSettings(context) },
+                        isSettingsLoaded = isSettingsLoaded
                     )
                 }
 

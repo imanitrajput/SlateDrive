@@ -34,11 +34,14 @@ import com.samsara.slatedrive.system.NavigationGuidanceHelper
 import com.samsara.slatedrive.system.SystemStatusMonitor
 import com.samsara.slatedrive.system.WeatherManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -59,10 +62,17 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
     private val _isStealthHudActive = MutableStateFlow(false)
     val isStealthHudActive: StateFlow<Boolean> = _isStealthHudActive.asStateFlow()
 
+    private val _homeNavigationChannel = Channel<Unit>(Channel.CONFLATED)
+    val homeNavigationEvent = _homeNavigationChannel.receiveAsFlow()
+
+    private val _isSettingsLoaded = MutableStateFlow(false)
+    val isSettingsLoaded: StateFlow<Boolean> = _isSettingsLoaded.asStateFlow()
+
     private var isSdvcBoosted = false
     private var preSdvcVolume = 70
 
     val settings: StateFlow<RoadlineSettings> = preferencesRepository.settingsFlow
+        .onEach { _isSettingsLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, RoadlineSettings())
 
     @Suppress("UNCHECKED_CAST")
@@ -511,6 +521,11 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleStealthHud() {
         _isStealthHudActive.value = !_isStealthHudActive.value
+    }
+
+    fun onHomePressed() {
+        _isStealthHudActive.value = false
+        _homeNavigationChannel.trySend(Unit)
     }
 
     fun dismissStealthHud() {

@@ -1,5 +1,6 @@
 package com.samsara.slatedrive.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +22,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NearMe
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Card
@@ -37,14 +36,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samsara.slatedrive.R
 import com.samsara.slatedrive.data.model.ManeuverType
 import com.samsara.slatedrive.data.model.NavigationGuidance
 
@@ -172,7 +171,7 @@ private fun ActiveNavigationContent(
         }
 
         // Center: Maneuver Arrow + Instruction
-        val visual = maneuverVisualFor(guidance.maneuverType)
+        val iconRes = maneuverIconResFor(guidance.maneuverType)
 
         Row(
             modifier = Modifier
@@ -188,12 +187,10 @@ private fun ActiveNavigationContent(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = visual.icon,
+                        painter = painterResource(id = iconRes),
                         contentDescription = guidance.maneuverType.name,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .size(if (isCompact) 32.dp else 44.dp)
-                            .rotate(visual.rotationDegrees)
+                        modifier = Modifier.size(if (isCompact) 32.dp else 44.dp)
                     )
                 }
             }
@@ -265,21 +262,38 @@ private fun ActiveNavigationContent(
     }
 }
 
-internal data class ManeuverVisual(val icon: ImageVector, val rotationDegrees: Float = 0f)
-
-internal fun maneuverVisualFor(type: ManeuverType): ManeuverVisual {
+@DrawableRes
+internal fun maneuverIconResFor(type: ManeuverType): Int {
     return when (type) {
-        ManeuverType.TURN_LEFT -> ManeuverVisual(Icons.Default.Navigation, -90f)
-        ManeuverType.TURN_RIGHT -> ManeuverVisual(Icons.Default.Navigation, 90f)
-        ManeuverType.SLIGHT_LEFT -> ManeuverVisual(Icons.Default.Navigation, -45f)
-        ManeuverType.SLIGHT_RIGHT -> ManeuverVisual(Icons.Default.Navigation, 45f)
-        ManeuverType.SHARP_LEFT -> ManeuverVisual(Icons.Default.Navigation, -135f)
-        ManeuverType.SHARP_RIGHT -> ManeuverVisual(Icons.Default.Navigation, 135f)
-        ManeuverType.U_TURN -> ManeuverVisual(Icons.Default.Navigation, 180f)
-        ManeuverType.ROUNDABOUT -> ManeuverVisual(Icons.Default.Refresh, 0f)
-        ManeuverType.DESTINATION -> ManeuverVisual(Icons.Default.Place, 0f)
-        ManeuverType.STRAIGHT -> ManeuverVisual(Icons.Default.Navigation, 0f)
-        ManeuverType.UNKNOWN -> ManeuverVisual(Icons.Default.Navigation, 0f)
+        ManeuverType.STRAIGHT -> R.drawable.ic_nav_straight
+        ManeuverType.DEPART -> R.drawable.ic_nav_depart
+        ManeuverType.TURN_LEFT -> R.drawable.ic_nav_turn_left
+        ManeuverType.TURN_RIGHT -> R.drawable.ic_nav_turn_right
+        ManeuverType.SLIGHT_LEFT -> R.drawable.ic_nav_turn_slight_left
+        ManeuverType.SLIGHT_RIGHT -> R.drawable.ic_nav_turn_slight_right
+        ManeuverType.SHARP_LEFT -> R.drawable.ic_nav_turn_sharp_left
+        ManeuverType.SHARP_RIGHT -> R.drawable.ic_nav_turn_sharp_right
+        ManeuverType.U_TURN -> R.drawable.ic_nav_uturn
+        ManeuverType.FORK_LEFT -> R.drawable.ic_nav_fork_left
+        ManeuverType.FORK_RIGHT -> R.drawable.ic_nav_fork_right
+        ManeuverType.MERGE_LEFT -> R.drawable.ic_nav_merge_left
+        ManeuverType.MERGE_RIGHT -> R.drawable.ic_nav_merge_right
+        ManeuverType.RAMP_LEFT -> R.drawable.ic_nav_off_ramp_left
+        ManeuverType.RAMP_RIGHT -> R.drawable.ic_nav_off_ramp_right
+        ManeuverType.END_OF_ROAD_LEFT -> R.drawable.ic_nav_end_of_road_left
+        ManeuverType.END_OF_ROAD_RIGHT -> R.drawable.ic_nav_end_of_road_right
+        ManeuverType.ROUNDABOUT -> R.drawable.ic_nav_roundabout
+        ManeuverType.ROUNDABOUT_LEFT -> R.drawable.ic_nav_roundabout_left
+        ManeuverType.ROUNDABOUT_RIGHT -> R.drawable.ic_nav_roundabout_right
+        ManeuverType.ROUNDABOUT_STRAIGHT -> R.drawable.ic_nav_roundabout_straight
+        ManeuverType.ROUNDABOUT_SLIGHT_LEFT -> R.drawable.ic_nav_roundabout_slight_left
+        ManeuverType.ROUNDABOUT_SLIGHT_RIGHT -> R.drawable.ic_nav_roundabout_slight_right
+        ManeuverType.ROUNDABOUT_SHARP_LEFT -> R.drawable.ic_nav_roundabout_sharp_left
+        ManeuverType.ROUNDABOUT_SHARP_RIGHT -> R.drawable.ic_nav_roundabout_sharp_right
+        ManeuverType.DESTINATION -> R.drawable.ic_nav_arrive
+        ManeuverType.DESTINATION_LEFT -> R.drawable.ic_nav_arrive_left
+        ManeuverType.DESTINATION_RIGHT -> R.drawable.ic_nav_arrive_right
+        ManeuverType.UNKNOWN -> R.drawable.ic_nav_straight
     }
 }
 

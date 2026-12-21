@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,7 @@ import com.samsara.slatedrive.ui.components.MediaCard
 import com.samsara.slatedrive.ui.components.NavigationCard
 import com.samsara.slatedrive.ui.components.TopStatusBar
 import com.samsara.slatedrive.ui.components.VehicleEmblemCard
-import com.samsara.slatedrive.ui.components.maneuverVisualFor
+import com.samsara.slatedrive.ui.components.maneuverIconResFor
 import kotlinx.coroutines.launch
 
 private enum class PickerType {
@@ -118,6 +119,7 @@ fun DashboardScreen(
     onCompleteWelcomePrompt: (String) -> Unit = {},
     onSkipWelcomePrompt: () -> Unit = {},
     onOpenDefaultLauncherSettings: () -> Unit = {},
+    isSettingsLoaded: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -136,8 +138,8 @@ fun DashboardScreen(
     // Pager state for adaptive smaller screen layout
     val pagerState = rememberPagerState(pageCount = { 2 })
 
-    // Welcome Onboarding Dialog for new users
-    if (!settings.hasCompletedOnboarding) {
+    // Welcome Onboarding Dialog for new users (wait until persisted settings have loaded)
+    if (isSettingsLoaded && !settings.hasCompletedOnboarding) {
         val context = androidx.compose.ui.platform.LocalContext.current
         val hasLocationPerm = remember(status) {
             androidx.core.content.ContextCompat.checkSelfPermission(
@@ -211,7 +213,7 @@ fun DashboardScreen(
                         }
                         GreetingsCard(
                             greetingPrefix = greetingPrefix,
-                            userName = settings.userName,
+                            userName = if (settings.hasCompletedOnboarding) settings.userName else "User",
                             brand = settings.vehicleBrand,
                             customLogoUri = settings.customLogoUri,
                             onEmblemClick = onSettingsClick,
@@ -716,7 +718,7 @@ private fun StealthHudOverlay(
                     )
 
                     // Right Half: Turn-by-Turn Maneuver & Road Instruction
-                    val visual = maneuverVisualFor(status.navigation.maneuverType)
+                    val iconRes = maneuverIconResFor(status.navigation.maneuverType)
                     Row(
                         modifier = Modifier.weight(1.4f),
                         verticalAlignment = Alignment.CenterVertically,
@@ -729,12 +731,10 @@ private fun StealthHudOverlay(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = visual.icon,
+                                    painter = painterResource(id = iconRes),
                                     contentDescription = status.navigation.maneuverType.name,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .rotate(visual.rotationDegrees)
+                                    modifier = Modifier.size(44.dp)
                                 )
                             }
                         }

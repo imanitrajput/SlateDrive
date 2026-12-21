@@ -58,3 +58,12 @@ desktop.ini
 *.tmp
 *~
 *.swp
+*.orig
+*.rej
+
+# VS Code
+.vscode/
+
+# JVM crash logs
+hs_err_pid*.log
+replay_pid*.log

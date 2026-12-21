@@ -115,16 +115,47 @@ class NavigationGuidanceHelper(private val context: Context) {
         fun parseManeuver(title: String, text: String): ManeuverType {
             val combined = "$title $text".lowercase()
             return when {
-                combined.contains("u-turn") || combined.contains("uturn") -> ManeuverType.U_TURN
-                combined.contains("roundabout") || combined.contains("traffic circle") || combined.contains("rotary") -> ManeuverType.ROUNDABOUT
+                combined.contains("u-turn") || combined.contains("uturn") || combined.contains("u turn") -> ManeuverType.U_TURN
+                combined.contains("roundabout") || combined.contains("traffic circle") || combined.contains("rotary") -> when {
+                    combined.contains("sharp left") -> ManeuverType.ROUNDABOUT_SHARP_LEFT
+                    combined.contains("sharp right") -> ManeuverType.ROUNDABOUT_SHARP_RIGHT
+                    combined.contains("slight left") || combined.contains("bear left") -> ManeuverType.ROUNDABOUT_SLIGHT_LEFT
+                    combined.contains("slight right") || combined.contains("bear right") -> ManeuverType.ROUNDABOUT_SLIGHT_RIGHT
+                    combined.contains("turn left") || combined.contains("left") -> ManeuverType.ROUNDABOUT_LEFT
+                    combined.contains("turn right") || combined.contains("right") -> ManeuverType.ROUNDABOUT_RIGHT
+                    combined.contains("straight") || combined.contains("continue") || combined.contains("ahead") -> ManeuverType.ROUNDABOUT_STRAIGHT
+                    else -> ManeuverType.ROUNDABOUT
+                }
+                combined.contains("destination") || combined.contains("arrive") || combined.contains("arrived") -> when {
+                    combined.contains("on the left") || combined.contains("left") -> ManeuverType.DESTINATION_LEFT
+                    combined.contains("on the right") || combined.contains("right") -> ManeuverType.DESTINATION_RIGHT
+                    else -> ManeuverType.DESTINATION
+                }
+                combined.contains("off-ramp") || combined.contains("off ramp") || combined.contains("take exit") || combined.contains("take the exit") || combined.contains("ramp") -> when {
+                    combined.contains("left") -> ManeuverType.RAMP_LEFT
+                    combined.contains("right") -> ManeuverType.RAMP_RIGHT
+                    else -> ManeuverType.RAMP_RIGHT
+                }
+                combined.contains("merge") -> when {
+                    combined.contains("right") -> ManeuverType.MERGE_RIGHT
+                    else -> ManeuverType.MERGE_LEFT
+                }
+                combined.contains("fork") -> when {
+                    combined.contains("right") -> ManeuverType.FORK_RIGHT
+                    else -> ManeuverType.FORK_LEFT
+                }
+                combined.contains("end of road") || combined.contains("end of the road") || combined.contains("t-junction") -> when {
+                    combined.contains("right") -> ManeuverType.END_OF_ROAD_RIGHT
+                    else -> ManeuverType.END_OF_ROAD_LEFT
+                }
+                combined.contains("depart") -> ManeuverType.DEPART
                 combined.contains("sharp left") -> ManeuverType.SHARP_LEFT
                 combined.contains("sharp right") -> ManeuverType.SHARP_RIGHT
-                combined.contains("slight left") || combined.contains("bear left") || combined.contains("keep left") || combined.contains("fork left") -> ManeuverType.SLIGHT_LEFT
-                combined.contains("slight right") || combined.contains("bear right") || combined.contains("keep right") || combined.contains("fork right") -> ManeuverType.SLIGHT_RIGHT
+                combined.contains("slight left") || combined.contains("bear left") || combined.contains("keep left") -> ManeuverType.SLIGHT_LEFT
+                combined.contains("slight right") || combined.contains("bear right") || combined.contains("keep right") -> ManeuverType.SLIGHT_RIGHT
                 combined.contains("turn left") || combined.contains("left on") || combined.contains("left onto") || combined.contains("left") -> ManeuverType.TURN_LEFT
                 combined.contains("turn right") || combined.contains("right on") || combined.contains("right onto") || combined.contains("right") -> ManeuverType.TURN_RIGHT
                 combined.contains("straight") || combined.contains("continue") || combined.contains("ahead") || combined.contains("stay on") -> ManeuverType.STRAIGHT
-                combined.contains("destination") || combined.contains("arrive") || combined.contains("arrived") -> ManeuverType.DESTINATION
                 else -> ManeuverType.STRAIGHT
             }
         }

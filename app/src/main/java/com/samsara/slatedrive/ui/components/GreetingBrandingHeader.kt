@@ -69,7 +69,7 @@ fun GreetingsCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                val displayName = userName.ifBlank { "Driver" }
+                val displayName = userName.ifBlank { "User" }
                 val annotatedGreeting = buildAnnotatedString {
                     append("$greetingPrefix, ")
                     withStyle(
