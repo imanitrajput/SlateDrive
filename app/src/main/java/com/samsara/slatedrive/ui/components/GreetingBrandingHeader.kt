@@ -48,7 +48,8 @@ fun GreetingsCard(
     customLogoUri: String = "",
     onEmblemClick: () -> Unit = {},
     subtitle: String = "Drive safe • Ready when you are",
-    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
+    isMedium: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -59,8 +60,8 @@ fun GreetingsCard(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    horizontal = if (isCompact) 8.dp else 12.dp,
-                    vertical = if (isCompact) 2.dp else 8.dp
+                    horizontal = if (isCompact || isMedium) 8.dp else 12.dp,
+                    vertical = if (isCompact || isMedium) 2.dp else 6.dp
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -84,20 +85,35 @@ fun GreetingsCard(
 
                 Text(
                     text = annotatedGreeting,
-                    style = (if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium).copy(
+                    style = (when {
+                        isCompact -> MaterialTheme.typography.titleMedium
+                        isMedium -> MaterialTheme.typography.titleLarge
+                        else -> MaterialTheme.typography.headlineMedium
+                    }).copy(
                         fontWeight = if (isCompact) FontWeight.Bold else FontWeight.ExtraBold,
-                        fontSize = if (isCompact) 15.sp else 30.sp
+                        fontSize = when {
+                            isCompact -> 15.sp
+                            isMedium -> 21.sp
+                            else -> 28.sp
+                        }
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(if (isCompact) 1.dp else 3.dp))
+                Spacer(modifier = Modifier.height(if (isCompact || isMedium) 1.dp else 2.dp))
                 Text(
                     text = subtitle,
-                    style = (if (isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleSmall).copy(
+                    style = (when {
+                        isCompact || isMedium -> MaterialTheme.typography.bodySmall
+                        else -> MaterialTheme.typography.titleSmall
+                    }).copy(
                         fontWeight = FontWeight.Normal,
-                        fontSize = if (isCompact) 11.sp else 16.sp
+                        fontSize = when {
+                            isCompact -> 11.sp
+                            isMedium -> 12.sp
+                            else -> 15.sp
+                        }
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -157,7 +173,8 @@ fun VehicleEmblemCard(
     brand: VehicleBrand,
     customLogoUri: String = "",
     onSettingsClick: () -> Unit = {},
-    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
+    isMedium: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -167,30 +184,41 @@ fun VehicleEmblemCard(
             .clickable(onClick = onSettingsClick)
             .semantics { contentDescription = "Vehicle Emblem: ${brand.displayName}, tap to open vehicle preferences" }
             .padding(
-                horizontal = if (isCompact) 6.dp else 12.dp,
-                vertical = if (isCompact) 4.dp else 8.dp
+                horizontal = if (isCompact || isMedium) 6.dp else 12.dp,
+                vertical = if (isCompact || isMedium) 2.dp else 6.dp
             ),
         contentAlignment = Alignment.Center
     ) {
         if (brand == VehicleBrand.NONE) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.DirectionsCar,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(if (isCompact) 18.dp else 34.dp)
+                    modifier = Modifier.size(when {
+                        isCompact -> 18.dp
+                        isMedium -> 24.dp
+                        else -> 32.dp
+                    })
                 )
                 Text(
                     text = "SlateDrive",
-                    style = (if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
-                        .copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (isCompact) 14.sp else 24.sp,
-                            letterSpacing = 1.sp
-                        ),
+                    style = (when {
+                        isCompact -> MaterialTheme.typography.titleMedium
+                        isMedium -> MaterialTheme.typography.titleLarge
+                        else -> MaterialTheme.typography.headlineSmall
+                    }).copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = when {
+                            isCompact -> 14.sp
+                            isMedium -> 18.sp
+                            else -> 23.sp
+                        },
+                        letterSpacing = 0.8.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -198,7 +226,11 @@ fun VehicleEmblemCard(
             VehicleEmblem(
                 brand = brand,
                 customLogoUri = customLogoUri,
-                emblemHeight = if (isCompact) 36.dp else 72.dp
+                emblemHeight = when {
+                    isCompact -> 34.dp
+                    isMedium -> 44.dp
+                    else -> 64.dp
+                }
             )
         }
     }

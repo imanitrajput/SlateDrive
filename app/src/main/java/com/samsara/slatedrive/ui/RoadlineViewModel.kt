@@ -31,6 +31,8 @@ import com.samsara.slatedrive.system.AppDiscoveryManager
 import com.samsara.slatedrive.system.GpsSpeedManager
 import com.samsara.slatedrive.system.MediaSessionHelper
 import com.samsara.slatedrive.system.NavigationGuidanceHelper
+import com.samsara.slatedrive.system.QuickAudioRecorder
+import com.samsara.slatedrive.system.RecordingResult
 import com.samsara.slatedrive.system.SystemStatusMonitor
 import com.samsara.slatedrive.system.WeatherManager
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +60,7 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
     val navigationGuidanceHelper = NavigationGuidanceHelper(application)
     val gpsSpeedManager = GpsSpeedManager(application)
     val weatherManager = WeatherManager(application, viewModelScope)
+    val quickAudioRecorder = QuickAudioRecorder(application, viewModelScope)
 
     private val _isStealthHudActive = MutableStateFlow(false)
     val isStealthHudActive: StateFlow<Boolean> = _isStealthHudActive.asStateFlow()
@@ -91,7 +94,9 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             gpsSpeedManager.tripAvgSpeedMps,
             _isStealthHudActive,
             navigationGuidanceHelper.guidance,
-            gpsSpeedManager.movementState
+            gpsSpeedManager.movementState,
+            quickAudioRecorder.isRecording,
+            quickAudioRecorder.elapsedSeconds
         )
     ) { array ->
         val baseStatus = array[0] as SystemStatus
@@ -108,6 +113,8 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         val stealth = array[11] as Boolean
         val navGuidance = array[12] as NavigationGuidance
         val movementState = array[13] as VehicleMovementState
+        val isRecordingAudio = array[14] as Boolean
+        val audioRecordingSeconds = array[15] as Long
 
         baseStatus.copy(
             gpsSpeedMps = speed,
@@ -122,7 +129,9 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             tripAvgSpeedMps = tripAvg,
             isStealthHudActive = stealth,
             navigation = navGuidance,
-            movementState = movementState
+            movementState = movementState,
+            isRecordingAudio = isRecordingAudio,
+            audioRecordingSeconds = audioRecordingSeconds
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SystemStatus())
 
@@ -249,6 +258,7 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         navigationGuidanceHelper.stop()
         gpsSpeedManager.stop()
         weatherManager.stop()
+        quickAudioRecorder.release()
     }
 
     fun onResume() {
@@ -356,6 +366,10 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         preferencesRepository.setThemeMode(mode)
     }
 
+    fun setUseAmoledDark(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setUseAmoledDark(enabled)
+    }
+
     fun setBrightnessMode(mode: BrightnessMode) = viewModelScope.launch {
         preferencesRepository.setBrightnessMode(mode)
     }
@@ -461,8 +475,32 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         preferencesRepository.setQuickActionPackage(pkg)
     }
 
+    fun setQuickActionActivityName(activityName: String) = viewModelScope.launch {
+        preferencesRepository.setQuickActionActivityName(activityName)
+    }
+
     fun setQuickActionIcon(icon: QuickActionIcon) = viewModelScope.launch {
         preferencesRepository.setQuickActionIcon(icon)
+    }
+
+    fun setShowWifiTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowWifiTile(show)
+    }
+
+    fun setShowBluetoothTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowBluetoothTile(show)
+    }
+
+    fun setShowHotspotTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowHotspotTile(show)
+    }
+
+    fun setShowMobileDataTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowMobileDataTile(show)
+    }
+
+    fun getExportedActivities(packageName: String): List<String> {
+        return appDiscoveryManager.getExportedActivities(packageName)
     }
 
     fun setHomeAddress(address: String) = viewModelScope.launch {
@@ -553,14 +591,57 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
                     launchApp(current.quickActionPackage)
                 }
             }
+            QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> {
+                val ok = appDiscoveryManager.launchCustomActivity(
+                    current.quickActionPackage,
+                    current.quickActionActivityName
+                )
+                if (!ok) {
+                    android.widget.Toast.makeText(
+                        getApplication(),
+                        "Could not launch custom activity",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
             QuickActionType.TOGGLE_KEEP_SCREEN_ON -> {
                 setKeepScreenOn(!current.keepScreenOn)
             }
-            QuickActionType.TOGGLE_MUTE -> {
-                toggleMute()
-            }
             QuickActionType.TOGGLE_STEALTH_HUD -> {
                 toggleStealthHud()
+            }
+            QuickActionType.TOGGLE_AUDIO_RECORDING -> {
+                handleRecordingResult(quickAudioRecorder.toggleRecording())
+            }
+        }
+    }
+
+    fun startAudioRecordingIfPermitted() {
+        handleRecordingResult(quickAudioRecorder.startRecording())
+    }
+
+    private fun handleRecordingResult(result: RecordingResult) {
+        val ctx = getApplication<Application>()
+        when (result) {
+            is RecordingResult.Started -> {
+                android.widget.Toast.makeText(
+                    ctx,
+                    "Recording audio… tap again to stop & save",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            is RecordingResult.Saved -> {
+                android.widget.Toast.makeText(
+                    ctx,
+                    "Saved to ${result.locationHint}/${result.fileName}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            is RecordingResult.Error -> {
+                android.widget.Toast.makeText(ctx, result.message, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            RecordingResult.PermissionRequired -> {
+                // Handled by UI permission launcher
             }
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NetworkCell
 import androidx.compose.material.icons.filled.Navigation
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeDown
 import androidx.compose.material.icons.filled.VolumeMute
@@ -87,6 +89,7 @@ import com.samsara.slatedrive.system.SystemStatusMonitor
 fun LeftControlPanel(
     status: SystemStatus,
     settings: RoadlineSettings,
+    quickActionAppName: String = "",
     onWifiClick: () -> Unit,
     onBluetoothClick: () -> Unit,
     onHotspotClick: () -> Unit = {},
@@ -100,7 +103,8 @@ fun LeftControlPanel(
     onCarModeClick: () -> Unit = {},
     onQuickActionClick: () -> Unit = onCarModeClick,
     isRightAligned: Boolean = settings.controlPanelPosition == ControlPanelPosition.RIGHT,
-    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
+    isMedium: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -186,46 +190,18 @@ fun LeftControlPanel(
 
     Column(
         modifier = modifier.fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 12.dp)
+        verticalArrangement = Arrangement.spacedBy(when {
+            isCompact -> 6.dp
+            isMedium -> 8.dp
+            else -> 12.dp
+        })
     ) {
-        // ── 1. Connectivity Card ──────────────────────────────────────────────
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(if (isCompact) 0.70f else 1f),
-            shape = RoundedCornerShape(if (isCompact) 16.dp else 20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(if (isCompact) 8.dp else 14.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
-            ) {
-                // Section header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Connectivity",
-                        style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
-                            .copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Collapse Connectivity",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
-                    )
-                }
-
-                if (isCompact) {
-                    // Compact Mode: Single row with Internet (combined Wi-Fi & Cellular) + Bluetooth
+        val cardRadius = if (isCompact || isMedium) 16.dp else 20.dp
+        // ── 1. Adaptive Connectivity Card ─────────────────────────────────────
+        val connGap = if (isMedium) 6.dp else 10.dp
+        val enabledConnectivityTiles = buildList {
+            if (isCompact) {
+                if (settings.showWifiTile || settings.showMobileDataTile) {
                     val (internetIcon, internetSubLabel, isInternetActive) = when {
                         status.isWifiConnected -> Triple(
                             Icons.Default.Wifi,
@@ -243,34 +219,27 @@ fun LeftControlPanel(
                             false
                         )
                     }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ConnectivityTile(
+                    add(
+                        ConnectivityTileSpec(
                             icon = internetIcon,
                             label = "Internet",
                             subLabel = internetSubLabel,
                             isActive = isInternetActive,
-                            isCompact = true,
                             onClick = {
                                 performHaptic()
                                 onWifiClick()
                             },
-                            semanticDesc = "Internet connection status and settings",
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                            semanticDesc = "Internet connection status and settings"
                         )
-                        ConnectivityTile(
+                    )
+                }
+                if (settings.showBluetoothTile) {
+                    add(
+                        ConnectivityTileSpec(
                             icon = Icons.Default.Bluetooth,
                             label = "Bluetooth",
                             subLabel = if (status.isBluetoothConnected) "Connected" else if (status.isBluetoothEnabled) "On" else "Off",
                             isActive = status.isBluetoothEnabled,
-                            isCompact = true,
                             onClick = {
                                 performHaptic()
                                 if (status.isBluetoothConnected) {
@@ -279,41 +248,33 @@ fun LeftControlPanel(
                                     onBluetoothClick()
                                 }
                             },
-                            semanticDesc = "Bluetooth control, opens Bluetooth settings or device info",
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                            semanticDesc = "Bluetooth control, opens Bluetooth settings or device info"
                         )
-                    }
-                } else {
-                    // Standard Tablet 2x2 Grid (Wi-Fi, Bluetooth, Hotspot, Mobile Data)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ConnectivityTile(
+                    )
+                }
+            } else {
+                if (settings.showWifiTile) {
+                    add(
+                        ConnectivityTileSpec(
                             icon = Icons.Default.Wifi,
                             label = "Wi-Fi",
                             subLabel = if (status.isWifiConnected) status.wifiSsid else "Off",
                             isActive = status.isWifiConnected,
-                            isCompact = false,
                             onClick = {
                                 performHaptic()
                                 onWifiClick()
                             },
-                            semanticDesc = "Wi-Fi control, opens Wi-Fi settings",
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                            semanticDesc = "Wi-Fi control, opens Wi-Fi settings"
                         )
-                        ConnectivityTile(
+                    )
+                }
+                if (settings.showBluetoothTile) {
+                    add(
+                        ConnectivityTileSpec(
                             icon = Icons.Default.Bluetooth,
-                            label = "Bluetooth",
+                            label = if (isMedium) "BT" else "Bluetooth",
                             subLabel = if (status.isBluetoothConnected) "Connected" else if (status.isBluetoothEnabled) "On" else "Off",
                             isActive = status.isBluetoothEnabled,
-                            isCompact = false,
                             onClick = {
                                 performHaptic()
                                 if (status.isBluetoothConnected) {
@@ -322,49 +283,112 @@ fun LeftControlPanel(
                                     onBluetoothClick()
                                 }
                             },
-                            semanticDesc = "Bluetooth control, opens Bluetooth settings or device info",
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                            semanticDesc = "Bluetooth control, opens Bluetooth settings or device info"
                         )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ConnectivityTile(
+                    )
+                }
+                if (settings.showHotspotTile) {
+                    add(
+                        ConnectivityTileSpec(
                             icon = Icons.Default.WifiTethering,
                             label = "Hotspot",
                             subLabel = if (status.isHotspotEnabled) "Active" else "Off",
                             isActive = status.isHotspotEnabled,
-                            isCompact = false,
                             onClick = {
                                 performHaptic()
                                 onHotspotClick()
                             },
-                            semanticDesc = "Personal Hotspot toggle",
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                            semanticDesc = "Personal Hotspot toggle"
                         )
-                        ConnectivityTile(
+                    )
+                }
+                if (settings.showMobileDataTile) {
+                    add(
+                        ConnectivityTileSpec(
                             icon = Icons.Default.NetworkCell,
-                            label = "Mobile Data",
+                            label = if (isMedium) "Data" else "Mobile Data",
                             subLabel = if (status.isMobileDataEnabled) "On" else "Off",
                             isActive = status.isMobileDataEnabled,
-                            isCompact = false,
                             onClick = {
                                 performHaptic()
                                 onMobileDataClick()
                             },
-                            semanticDesc = "Mobile Data toggle",
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                            semanticDesc = "Mobile Data toggle"
                         )
+                    )
+                }
+            }
+        }
+
+        if (enabledConnectivityTiles.isNotEmpty()) {
+            val connectivityWeight = when {
+                isCompact -> 0.70f
+                enabledConnectivityTiles.size <= 2 -> if (isMedium) 0.62f else 0.66f
+                else -> if (isMedium) 0.88f else 1f
+            }
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(connectivityWeight),
+                shape = RoundedCornerShape(cardRadius),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(when {
+                            isCompact -> 8.dp
+                            isMedium -> 9.dp
+                            else -> 14.dp
+                        }),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompact || isMedium) 6.dp else 10.dp)
+                ) {
+                    // Section header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Connectivity",
+                            style = (if (isCompact || isMedium) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium)
+                                .copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = "Collapse Connectivity",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(if (isCompact || isMedium) 16.dp else 20.dp)
+                        )
+                    }
+
+                    // Dynamic rows: 1 -> full, 2 -> 1x2, 3 -> 2+1 full-width, 4 -> 2x2
+                    val rows = enabledConnectivityTiles.chunked(2)
+                    rows.forEach { rowTiles ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else connGap)
+                        ) {
+                            rowTiles.forEach { spec ->
+                                ConnectivityTile(
+                                    icon = spec.icon,
+                                    label = spec.label,
+                                    subLabel = spec.subLabel,
+                                    isActive = spec.isActive,
+                                    isCompact = isCompact || isMedium,
+                                    onClick = spec.onClick,
+                                    semanticDesc = spec.semanticDesc,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -372,11 +396,16 @@ fun LeftControlPanel(
 
 
         // ── 2. Display & Sound Card ───────────────────────────────────────────
+        val isTightControls = isCompact || isMedium
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(if (isCompact) 1.30f else 1f),
-            shape = RoundedCornerShape(if (isCompact) 16.dp else 20.dp),
+                .weight(when {
+                    isCompact -> 1.30f
+                    isMedium -> 1.32f
+                    else -> 1f
+                }),
+            shape = RoundedCornerShape(cardRadius),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
@@ -384,8 +413,12 @@ fun LeftControlPanel(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(if (isCompact) 6.dp else 14.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 3.dp else 8.dp)
+                    .padding(when {
+                        isCompact -> 6.dp
+                        isMedium -> 9.dp
+                        else -> 14.dp
+                    }),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -394,7 +427,7 @@ fun LeftControlPanel(
                 ) {
                     Text(
                         text = "Display & Sound",
-                        style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
+                        style = (if (isTightControls) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium)
                             .copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -402,14 +435,14 @@ fun LeftControlPanel(
                         imageVector = Icons.Default.KeyboardArrowUp,
                         contentDescription = "Collapse Display & Sound",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
+                        modifier = Modifier.size(if (isTightControls) 16.dp else 20.dp)
                     )
                 }
 
                 // Brightness
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isTightControls) 2.dp else 4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -420,32 +453,33 @@ fun LeftControlPanel(
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.size(if (isCompact) 24.dp else 32.dp)
+                                modifier = Modifier.size(if (isTightControls) 24.dp else 32.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.WbSunny,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(if (isCompact) 14.dp else 18.dp)
+                                        modifier = Modifier.size(if (isTightControls) 14.dp else 18.dp)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
+                            Spacer(modifier = Modifier.width(if (isTightControls) 6.dp else 10.dp))
                             Column {
                                 Text(
-                                    text = "Screen brightness",
+                                    text = if (isTightControls) "Brightness" else "Screen brightness",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = if (isCompact) 11.sp else 14.sp
+                                        fontSize = if (isTightControls) 11.sp else 14.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
                                 )
                                 if (settings.brightnessMode == BrightnessMode.MANUAL) {
                                     Text(
                                         text = "${(settings.manualBrightness * 100).toInt()}%",
                                         style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = if (isCompact) 9.sp else 12.sp,
+                                            fontSize = if (isTightControls) 9.sp else 12.sp,
                                             fontWeight = FontWeight.SemiBold
                                         ),
                                         color = MaterialTheme.colorScheme.primary
@@ -453,34 +487,42 @@ fun LeftControlPanel(
                                 }
                             }
                         }
-                        FilterChip(
-                            selected = settings.brightnessMode == BrightnessMode.AUTO,
-                            onClick = onToggleAutoBrightness,
-                            label = {
-                                Text(
-                                    "Auto",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = if (isCompact) 10.sp else 11.sp
-                                    )
-                                )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (settings.brightnessMode == BrightnessMode.AUTO) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                labelColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onToggleAutoBrightness)
+                        ) {
+                            Text(
+                                text = "Auto",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = if (isTightControls) 10.sp else 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = if (settings.brightnessMode == BrightnessMode.AUTO) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.padding(
+                                    horizontal = if (isTightControls) 8.dp else 12.dp,
+                                    vertical = if (isTightControls) 4.dp else 6.dp
+                                )
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(if (isCompact) 1.dp else 2.dp))
                     SlateSlider(
                         value = if (settings.brightnessMode == BrightnessMode.AUTO) 0.5f else settings.manualBrightness,
                         onValueChange = onBrightnessChange,
                         enabled = settings.brightnessMode == BrightnessMode.MANUAL,
                         valueRange = 0.05f..1.0f,
-                        trackHeight = if (isCompact) 10.dp else SLATE_SLIDER_TRACK_HEIGHT,
-                        containerHeight = if (isCompact) 26.dp else SLATE_SLIDER_CONTAINER_HEIGHT,
+                        trackHeight = if (isTightControls) 10.dp else SLATE_SLIDER_TRACK_HEIGHT,
+                        containerHeight = if (isTightControls) 24.dp else SLATE_SLIDER_CONTAINER_HEIGHT,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -498,7 +540,7 @@ fun LeftControlPanel(
                 // Volume
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isTightControls) 2.dp else 4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -509,7 +551,7 @@ fun LeftControlPanel(
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.size(if (isCompact) 24.dp else 32.dp)
+                                modifier = Modifier.size(if (isTightControls) 24.dp else 32.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -522,24 +564,25 @@ fun LeftControlPanel(
                                         },
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(if (isCompact) 14.dp else 18.dp)
+                                        modifier = Modifier.size(if (isTightControls) 14.dp else 18.dp)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
+                            Spacer(modifier = Modifier.width(if (isTightControls) 6.dp else 10.dp))
                             Column {
                                 Text(
-                                    text = "Media volume",
+                                    text = if (isTightControls) "Volume" else "Media volume",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = if (isCompact) 11.sp else 13.sp
+                                        fontSize = if (isTightControls) 11.sp else 13.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
                                 )
                                 Text(
                                     text = if (settings.isMuted) "Muted" else "${settings.mediaVolumePercent}%",
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = if (isCompact) 9.sp else 11.sp,
+                                        fontSize = if (isTightControls) 9.sp else 11.sp,
                                         fontWeight = FontWeight.SemiBold
                                     ),
                                     color = if (settings.isMuted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
@@ -547,12 +590,12 @@ fun LeftControlPanel(
                             }
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (settings.isMuted) MaterialTheme.colorScheme.errorContainer
                                     else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
-                                .size(if (isCompact) 24.dp else 32.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(if (isTightControls) 26.dp else 32.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable(onClick = onToggleMute)
                                 .semantics {
                                     contentDescription = if (settings.isMuted) "Unmute media volume" else "Mute media volume"
@@ -564,19 +607,18 @@ fun LeftControlPanel(
                                     contentDescription = null,
                                     tint = if (settings.isMuted) MaterialTheme.colorScheme.onErrorContainer
                                            else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(if (isCompact) 14.dp else 18.dp)
+                                    modifier = Modifier.size(if (isTightControls) 14.dp else 18.dp)
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(if (isCompact) 1.dp else 2.dp))
                     SlateSlider(
                         value = if (settings.isMuted) 0f else settings.mediaVolumePercent.toFloat(),
                         onValueChange = { onVolumeChange(it.toInt()) },
                         valueRange = 0f..100f,
                         enabled = !settings.isMuted,
-                        trackHeight = if (isCompact) 10.dp else SLATE_SLIDER_TRACK_HEIGHT,
-                        containerHeight = if (isCompact) 26.dp else SLATE_SLIDER_CONTAINER_HEIGHT,
+                        trackHeight = if (isTightControls) 10.dp else SLATE_SLIDER_TRACK_HEIGHT,
+                        containerHeight = if (isTightControls) 24.dp else SLATE_SLIDER_CONTAINER_HEIGHT,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -598,14 +640,14 @@ fun LeftControlPanel(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(if (isMedium) 40.dp else 46.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(5.dp),
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ThemeSegmentButton(
@@ -635,24 +677,15 @@ fun LeftControlPanel(
                             .weight(1f)
                             .fillMaxHeight()
                     )
-                    ThemeSegmentButton(
-                        selected = settings.themeMode == ThemeMode.AMOLED,
-                        icon = Icons.Default.Contrast,
-                        label = "AMOLED",
-                        onClick = { onThemeModeSelect(ThemeMode.AMOLED) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
                 }
             }
         }
 
-        // ── 4. Quick Actions: Settings & Configurable shortcut (plus Auto Theme on compact) ──
-        val quickIcon = when (settings.quickActionIcon) {
+        // ── 4. Quick Actions: Settings & Configurable shortcut (plus Theme cycle on compact) ──
+        val customAppIcon = when (settings.quickActionIcon) {
             QuickActionIcon.CAR         -> Icons.Default.DirectionsCar
             QuickActionIcon.CAMERA      -> Icons.Default.Videocam
-            QuickActionIcon.SPEEDOMETER  -> Icons.Default.Speed
+            QuickActionIcon.SPEEDOMETER -> Icons.Default.Speed
             QuickActionIcon.DIAGNOSTICS -> Icons.Default.Build
             QuickActionIcon.POWER       -> Icons.Default.PowerSettingsNew
             QuickActionIcon.SECURITY    -> Icons.Default.Security
@@ -660,22 +693,49 @@ fun LeftControlPanel(
             QuickActionIcon.COMPASS     -> Icons.Default.Navigation
             QuickActionIcon.MOON        -> Icons.Default.Nightlight
         }
-        val quickTitle    = settings.quickActionLabel.ifBlank { "Quick Action" }
+        val quickIcon = when (settings.quickActionType) {
+            QuickActionType.LAUNCH_APP             -> customAppIcon
+            QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> customAppIcon
+            QuickActionType.TOGGLE_KEEP_SCREEN_ON  -> Icons.Default.PowerSettingsNew
+            QuickActionType.TOGGLE_STEALTH_HUD     -> Icons.Default.Nightlight
+            QuickActionType.TOGGLE_AUDIO_RECORDING -> if (status.isRecordingAudio) Icons.Default.Stop else Icons.Default.Mic
+        }
+        val activityShortName = settings.quickActionActivityName
+            .substringAfterLast('/')
+            .substringAfterLast('.')
+            .trim()
+        val recMins = status.audioRecordingSeconds / 60
+        val recSecs = status.audioRecordingSeconds % 60
+        val recTimeStr = String.format(java.util.Locale.US, "%d:%02d", recMins, recSecs)
+        val quickTitle = when (settings.quickActionType) {
+            QuickActionType.LAUNCH_APP             -> quickActionAppName.ifBlank { "Quick App" }
+            QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> activityShortName.ifBlank { quickActionAppName.ifBlank { "Activity" } }
+            QuickActionType.TOGGLE_KEEP_SCREEN_ON  -> "Screen On"
+            QuickActionType.TOGGLE_STEALTH_HUD     -> "Stealth HUD"
+            QuickActionType.TOGGLE_AUDIO_RECORDING -> if (status.isRecordingAudio) "Stop & Save" else "Record Audio"
+        }
         val quickSubtitle = when (settings.quickActionType) {
-            QuickActionType.LAUNCH_APP            -> if (settings.quickActionPackage.isNotBlank()) "App" else "Tap to open"
-            QuickActionType.TOGGLE_KEEP_SCREEN_ON -> if (settings.keepScreenOn) "Screen Locked" else "Normal"
-            QuickActionType.TOGGLE_MUTE           -> if (settings.isMuted) "Muted" else "Sound On"
-            QuickActionType.TOGGLE_STEALTH_HUD    -> if (status.isStealthHudActive) "Active" else "Tap to Dim"
+            QuickActionType.LAUNCH_APP             -> if (settings.quickActionPackage.isNotBlank()) "Open App" else "Tap to set"
+            QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> if (settings.quickActionActivityName.isNotBlank() || settings.quickActionPackage.isNotBlank()) {
+                quickActionAppName.ifBlank { "Custom Activity" }
+            } else {
+                "Tap to set"
+            }
+            QuickActionType.TOGGLE_KEEP_SCREEN_ON  -> if (settings.keepScreenOn) "Always On" else "Auto Sleep"
+            QuickActionType.TOGGLE_STEALTH_HUD     -> if (status.isStealthHudActive) "Active" else "Tap to Dim"
+            QuickActionType.TOGGLE_AUDIO_RECORDING -> if (status.isRecordingAudio) "REC • $recTimeStr" else "Tap to Record"
         }
         val isQuickActive = when (settings.quickActionType) {
-            QuickActionType.LAUNCH_APP            -> settings.quickActionPackage.isNotBlank()
-            QuickActionType.TOGGLE_KEEP_SCREEN_ON -> settings.keepScreenOn
-            QuickActionType.TOGGLE_MUTE           -> settings.isMuted
-            QuickActionType.TOGGLE_STEALTH_HUD    -> status.isStealthHudActive
+            QuickActionType.LAUNCH_APP             -> settings.quickActionPackage.isNotBlank()
+            QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> settings.quickActionActivityName.isNotBlank() || settings.quickActionPackage.isNotBlank()
+            QuickActionType.TOGGLE_KEEP_SCREEN_ON  -> settings.keepScreenOn
+            QuickActionType.TOGGLE_STEALTH_HUD     -> status.isStealthHudActive
+            QuickActionType.TOGGLE_AUDIO_RECORDING -> status.isRecordingAudio
         }
+        val isQuickRecording = settings.quickActionType == QuickActionType.TOGGLE_AUDIO_RECORDING && status.isRecordingAudio
 
         if (isCompact) {
-            // Compact Mode: 3 Buttons in Bottom Section (Auto Theme Toggle, Settings, Custom Action)
+            // Compact Mode: 3 Buttons in Bottom Section (Theme Toggle, Settings, Quick Action)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -686,7 +746,6 @@ fun LeftControlPanel(
                 val (themeIcon, themeLabel) = when (settings.themeMode) {
                     ThemeMode.AUTO -> Icons.Default.BrightnessMedium to "Auto"
                     ThemeMode.DARK -> Icons.Default.Nightlight to "Dark"
-                    ThemeMode.AMOLED -> Icons.Default.Contrast to "AMOLED"
                     ThemeMode.LIGHT -> Icons.Default.LightMode to "Light"
                 }
                 Surface(
@@ -698,13 +757,12 @@ fun LeftControlPanel(
                             performHaptic()
                             val nextMode = when (settings.themeMode) {
                                 ThemeMode.AUTO -> ThemeMode.DARK
-                                ThemeMode.DARK -> ThemeMode.AMOLED
-                                ThemeMode.AMOLED -> ThemeMode.LIGHT
+                                ThemeMode.DARK -> ThemeMode.LIGHT
                                 ThemeMode.LIGHT -> ThemeMode.AUTO
                             }
                             onThemeModeSelect(nextMode)
                         }
-                        .semantics { contentDescription = "Display theme: $themeLabel, tap to cycle between Auto, Dark, AMOLED, and Light" },
+                        .semantics { contentDescription = "Display theme: $themeLabel, tap to cycle between Auto, Dark, and Light" },
                     color = if (settings.themeMode == ThemeMode.AUTO) {
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                     } else {
@@ -788,10 +846,12 @@ fun LeftControlPanel(
                             onQuickActionClick()
                         }
                         .semantics { contentDescription = "$quickTitle shortcut" },
-                    color = if (isQuickActive && settings.quickActionType != QuickActionType.LAUNCH_APP) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
+                    color = when {
+                        isQuickRecording -> MaterialTheme.colorScheme.errorContainer
+                        isQuickActive && settings.quickActionType != QuickActionType.LAUNCH_APP && settings.quickActionType != QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        }
+                        else -> MaterialTheme.colorScheme.surfaceContainer
                     },
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -805,7 +865,11 @@ fun LeftControlPanel(
                         Icon(
                             imageVector = quickIcon,
                             contentDescription = null,
-                            tint = if (isQuickActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            tint = when {
+                                isQuickRecording -> MaterialTheme.colorScheme.error
+                                isQuickActive -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -823,12 +887,15 @@ fun LeftControlPanel(
                 }
             }
         } else {
-            // Standard Tablet Mode: 2 Large Cards with Subtitle & Chevron
+            // Standard / Medium Tablet Mode: 2 Action Cards with Subtitle & Chevron
+            val actionHeight = if (isMedium) 46.dp else 56.dp
+            val actionPad = if (isMedium) 10.dp else 14.dp
+            val actionIcon = if (isMedium) 20.dp else 24.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .height(actionHeight),
+                horizontalArrangement = Arrangement.spacedBy(if (isMedium) 6.dp else 10.dp)
             ) {
                 // Settings
                 Surface(
@@ -844,35 +911,40 @@ fun LeftControlPanel(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = actionPad),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(actionIcon)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                            Spacer(modifier = Modifier.width(if (isMedium) 7.dp else 10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Settings",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp
+                                        fontSize = if (isMedium) 12.sp else 14.sp
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Preferences",
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 11.sp
+                                        fontSize = if (isMedium) 9.sp else 11.sp
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -880,7 +952,7 @@ fun LeftControlPanel(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(if (isMedium) 11.dp else 14.dp)
                         )
                     }
                 }
@@ -896,48 +968,61 @@ fun LeftControlPanel(
                             onQuickActionClick()
                         }
                         .semantics { contentDescription = "$quickTitle shortcut, $quickSubtitle" },
-                    color = if (isQuickActive && settings.quickActionType != QuickActionType.LAUNCH_APP) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
+                    color = when {
+                        isQuickRecording -> MaterialTheme.colorScheme.errorContainer
+                        isQuickActive && settings.quickActionType != QuickActionType.LAUNCH_APP && settings.quickActionType != QuickActionType.LAUNCH_CUSTOM_ACTIVITY -> {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        }
+                        else -> MaterialTheme.colorScheme.surfaceContainer
                     },
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = actionPad),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(
                                 imageVector = quickIcon,
                                 contentDescription = null,
-                                tint = if (isQuickActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
+                                tint = when {
+                                    isQuickRecording -> MaterialTheme.colorScheme.error
+                                    isQuickActive -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(actionIcon)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                            Spacer(modifier = Modifier.width(if (isMedium) 7.dp else 10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = quickTitle,
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp
+                                        fontSize = if (isMedium) 12.sp else 14.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
+                                    color = if (isQuickRecording) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = quickSubtitle,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 11.sp
+                                        fontSize = if (isMedium) 9.sp else 11.sp,
+                                        fontWeight = if (isQuickRecording) FontWeight.Bold else FontWeight.Normal
                                     ),
-                                    color = if (isQuickActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
+                                    color = when {
+                                        isQuickRecording -> MaterialTheme.colorScheme.error
+                                        isQuickActive -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -945,7 +1030,7 @@ fun LeftControlPanel(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(if (isMedium) 11.dp else 14.dp)
                         )
                     }
                 }
@@ -956,6 +1041,15 @@ fun LeftControlPanel(
 }
 
 // ── Shared: single connectivity tile ─────────────────────────────────────────
+private data class ConnectivityTileSpec(
+    val icon: ImageVector,
+    val label: String,
+    val subLabel: String,
+    val isActive: Boolean,
+    val onClick: () -> Unit,
+    val semanticDesc: String
+)
+
 @Composable
 private fun ConnectivityTile(
     icon: ImageVector,
@@ -1026,6 +1120,7 @@ private fun ThemeSegmentButton(
     selected: Boolean,
     icon: ImageVector,
     label: String,
+    stacked: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1037,23 +1132,57 @@ private fun ThemeSegmentButton(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        if (stacked) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp
+                    ),
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

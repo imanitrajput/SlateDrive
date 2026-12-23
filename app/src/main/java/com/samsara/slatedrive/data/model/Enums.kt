@@ -3,8 +3,7 @@ package com.samsara.slatedrive.data.model
 enum class ThemeMode(val displayName: String) {
     LIGHT("Light"),
     AUTO("Auto"),
-    DARK("Dark"),
-    AMOLED("AMOLED Black")
+    DARK("Dark")
 }
 
 enum class BrightnessMode {
@@ -48,11 +47,27 @@ enum class AccentColor(
     MOTORSPORT_GREEN("Motorsport Green", 0xFFA5D6A7, 0xFF2E7D32, 0xFF1B5E20, 0xFFC8E6C9)
 }
 
-enum class QuickActionType(val displayName: String) {
-    LAUNCH_APP("Launch App"),
-    TOGGLE_KEEP_SCREEN_ON("Toggle Screen Lock (Keep On)"),
-    TOGGLE_MUTE("Toggle Mute Audio"),
-    TOGGLE_STEALTH_HUD("Stealth HUD Mode")
+enum class QuickActionType(val displayName: String, val description: String) {
+    TOGGLE_KEEP_SCREEN_ON(
+        "Keep Screen On",
+        "Keeps the display awake while driving, or lets it sleep normally."
+    ),
+    TOGGLE_STEALTH_HUD(
+        "Stealth HUD",
+        "Opens the pure-black AMOLED night view with speed and turn guidance."
+    ),
+    LAUNCH_APP(
+        "Launch App",
+        "Opens your chosen app directly from the dashboard control panel."
+    ),
+    LAUNCH_CUSTOM_ACTIVITY(
+        "Custom Activity",
+        "Launches a specific exported activity from an app (e.g. a hidden tool or settings screen)."
+    ),
+    TOGGLE_AUDIO_RECORDING(
+        "Audio Recording",
+        "Tap once to start recording cabin audio locally (e.g. into Recordings/SlateDrive); tap again to stop and save automatically."
+    )
 }
 
 enum class QuickActionIcon(val displayName: String) {

@@ -31,26 +31,36 @@ fun TopStatusBar(
     status: SystemStatus,
     showGpsSpeed: Boolean = false,
     speedUnit: SpeedUnit = SpeedUnit.KM_H,
+    isCompact: Boolean = false,
+    isMedium: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val iconSize = when {
+        isCompact -> 18.dp
+        isMedium -> 20.dp
+        else -> 22.dp
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 6.dp),
+            .padding(
+                horizontal = if (isCompact || isMedium) 16.dp else 24.dp,
+                vertical = if (isCompact || isMedium) 3.dp else 6.dp
+            ),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Right: Status Icons (Wi-Fi, Bluetooth, Battery)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact || isMedium) 12.dp else 16.dp)
         ) {
             // Wi-Fi
             Icon(
                 imageVector = if (status.isWifiConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
                 contentDescription = if (status.isWifiConnected) "Wi-Fi Connected (${status.wifiSsid})" else "Wi-Fi Disconnected",
                 tint = if (status.isWifiConnected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(iconSize)
             )
 
             // Bluetooth
@@ -63,7 +73,7 @@ fun TopStatusBar(
                 imageVector = btIcon,
                 contentDescription = if (status.isBluetoothConnected) "Bluetooth Connected" else if (status.isBluetoothEnabled) "Bluetooth On" else "Bluetooth Off",
                 tint = if (status.isBluetoothEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(iconSize)
             )
 
             // Battery
@@ -74,12 +84,13 @@ fun TopStatusBar(
                     imageVector = if (status.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
                     contentDescription = if (status.isCharging) "Charging at ${status.batteryPercent}%" else "Battery ${status.batteryPercent}%",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(iconSize)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "${status.batteryPercent}%",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = (if (isCompact || isMedium) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall)
+                        .copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }

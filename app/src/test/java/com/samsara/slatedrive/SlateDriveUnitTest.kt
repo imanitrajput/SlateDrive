@@ -26,6 +26,7 @@ class SlateDriveUnitTest {
         assertFalse(settings.hasCompletedOnboarding)
         assertEquals(VehicleBrand.NONE, settings.vehicleBrand)
         assertEquals(ThemeMode.DARK, settings.themeMode)
+        assertFalse(settings.useAmoledDark)
         assertEquals(AccentColor.SLATE_BLUE, settings.accentColor)
         assertEquals(BrightnessMode.MANUAL, settings.brightnessMode)
         assertEquals(0.70f, settings.manualBrightness, 0.001f)
@@ -42,6 +43,11 @@ class SlateDriveUnitTest {
         assertEquals(QuickActionType.TOGGLE_KEEP_SCREEN_ON, settings.quickActionType)
         assertEquals("Drive Mode", settings.quickActionLabel)
         assertEquals(QuickActionIcon.CAR, settings.quickActionIcon)
+        assertEquals("", settings.quickActionActivityName)
+        assertTrue(settings.showWifiTile)
+        assertTrue(settings.showBluetoothTile)
+        assertTrue(settings.showHotspotTile)
+        assertTrue(settings.showMobileDataTile)
         assertFalse(settings.ignitionAutomationEnabled)
         assertFalse(settings.sdvcEnabled)
         assertEquals(1, settings.sdvcLevel)
@@ -117,13 +123,18 @@ class SlateDriveUnitTest {
 
     @Test
     fun quickActionTypes_and_icons_coverage() {
-        assertEquals("Stealth HUD Mode", QuickActionType.TOGGLE_STEALTH_HUD.displayName)
+        assertEquals("Stealth HUD", QuickActionType.TOGGLE_STEALTH_HUD.displayName)
+        assertEquals("Keep Screen On", QuickActionType.TOGGLE_KEEP_SCREEN_ON.displayName)
+        assertEquals("Launch App", QuickActionType.LAUNCH_APP.displayName)
+        assertEquals("Custom Activity", QuickActionType.LAUNCH_CUSTOM_ACTIVITY.displayName)
+        assertEquals("Audio Recording", QuickActionType.TOGGLE_AUDIO_RECORDING.displayName)
         assertEquals("Compass / Heading", QuickActionIcon.COMPASS.displayName)
         assertEquals("Night / Stealth HUD", QuickActionIcon.MOON.displayName)
 
-        // All quick action types should have non-empty display names
+        // All quick action types should have non-empty display names and descriptions
         QuickActionType.values().forEach {
             assertTrue(it.displayName.isNotBlank())
+            assertTrue(it.description.isNotBlank())
         }
         QuickActionIcon.values().forEach {
             assertTrue(it.displayName.isNotBlank())

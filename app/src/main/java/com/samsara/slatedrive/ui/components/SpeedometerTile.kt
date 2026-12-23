@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -278,171 +279,192 @@ fun SpeedometerTile(
                 }
             }
         } else {
-            // Standard Tablet Mode: Dual Digital + MD3 Analog Speedometer Gauge & Divider
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left Side: Digital Readout & Status
-                Column(
-                    modifier = Modifier
-                        .weight(0.95f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    // Header badge
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (hasLock)
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (hasLock) Icons.Default.Speed else Icons.Default.GpsOff,
-                                    contentDescription = null,
-                                    tint = if (hasLock) MaterialTheme.colorScheme.primary
-                                           else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Speed",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+            // Self-sizing Tablet Mode: Dual Digital + Analog Gauge when space permits, clean Digital otherwise
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val tileW = maxWidth
+                val tileH = maxHeight
+                val isTight = tileH < 185.dp || tileW < 340.dp
+                val showGauge = tileW >= 265.dp && tileH >= 120.dp
+                val pad = if (isTight) 12.dp else 16.dp
+                val speedFont = when {
+                    tileH < 140.dp -> 34.sp
+                    isTight -> 44.sp
+                    else -> 56.sp
+                }
+                val unitFont = if (isTight) 12.sp else 15.sp
+                val headerIconBox = if (isTight) 30.dp else 40.dp
+                val headerIconSize = if (isTight) 17.dp else 22.dp
 
-                    // Digital speed number + unit
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(pad),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left Side: Digital Readout & Status
                     Column(
-                        horizontalAlignment = Alignment.Start,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showTripDialog = true }
+                            .weight(if (showGauge) 1f else 1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.Start
                     ) {
-                        Row(verticalAlignment = Alignment.Bottom) {
+                        // Header badge
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(if (isTight) 10.dp else 14.dp),
+                                color = if (hasLock)
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                else
+                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(headerIconBox)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (hasLock) Icons.Default.Speed else Icons.Default.GpsOff,
+                                        contentDescription = null,
+                                        tint = if (hasLock) MaterialTheme.colorScheme.primary
+                                               else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(headerIconSize)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(if (isTight) 7.dp else 10.dp))
+                            Text(
+                                text = "Speed",
+                                style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                                    .copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+
+                        // Digital speed number + unit
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showTripDialog = true }
+                        ) {
                             Text(
                                 text = "$currentSpeed",
                                 style = MaterialTheme.typography.displayLarge.copy(
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 58.sp,
+                                    fontSize = speedFont,
+                                    lineHeight = speedFont,
                                     letterSpacing = (-2).sp
                                 ),
                                 color = if (hasLock) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                maxLines = 1
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = speedUnit.unitSymbol.uppercase(),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
+                                    fontSize = unitFont
                                 ),
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(bottom = 10.dp)
+                                maxLines = 1,
+                                modifier = Modifier.padding(bottom = if (isTight) 4.dp else 8.dp)
                             )
                         }
-                    }
 
-                    // GPS status badge & Compass badge
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // GPS status
+                        // GPS status badge & Compass badge
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (isTight) 5.dp else 8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(if (hasLock) Color(0xFF4CAF50) else Color(0xFFFF9800))
-                            )
-                            Text(
-                                text = when {
-                                    hasLock      -> "GPS Locked"
-                                    showGpsSpeed -> "Searching…"
-                                    else         -> "GPS Inactive"
-                                },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Compass Badge
-                        if (status.compassHeading.isNotBlank()) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (isTight) 6.dp else 8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (hasLock) Color(0xFF4CAF50) else Color(0xFFFF9800))
+                                )
+                                Text(
+                                    text = when {
+                                        hasLock      -> if (isTight) "GPS" else "GPS Locked"
+                                        showGpsSpeed -> "Searching…"
+                                        else         -> if (isTight) "Off" else "GPS Inactive"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = if (isTight) 10.sp else 12.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+
+                            if (status.compassHeading.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Navigation,
-                                        contentDescription = "Bearing",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .size(11.dp)
-                                            .rotate(status.bearingDegrees ?: 0f)
-                                    )
-                                    Text(
-                                        text = if (status.hasBearing && status.bearingDegrees != null)
-                                            "${status.compassHeading} ${status.bearingDegrees.toInt()}°"
-                                        else
-                                            status.compassHeading,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = if (isTight) 5.dp else 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Navigation,
+                                            contentDescription = "Bearing",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .size(if (isTight) 9.dp else 11.dp)
+                                                .rotate(status.bearingDegrees ?: 0f)
+                                        )
+                                        Text(
+                                            text = if (status.hasBearing && status.bearingDegrees != null)
+                                                "${status.compassHeading} ${status.bearingDegrees.toInt()}°"
+                                            else
+                                                status.compassHeading,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = if (isTight) 10.sp else 11.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // Vertical Divider
-                VerticalDivider(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    thickness = 1.dp
-                )
+                    if (showGauge) {
+                        VerticalDivider(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = if (isTight) 8.dp else 10.dp, vertical = 6.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            thickness = 1.dp
+                        )
 
-                // Right Side: MD3 Analog Speedometer Gauge (0 to 240)
-                Box(
-                    modifier = Modifier
-                        .weight(1.3f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AnalogSpeedometerGauge(
-                        currentSpeed = currentSpeed,
-                        speedUnit = speedUnit,
-                        isCompact = false,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(1f)
-                    )
+                        Box(
+                            modifier = Modifier
+                                .weight(1.15f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AnalogSpeedometerGauge(
+                                currentSpeed = currentSpeed,
+                                speedUnit = speedUnit,
+                                isCompact = isTight,
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .aspectRatio(1f)
+                            )
+                        }
+                    }
                 }
             }
         }

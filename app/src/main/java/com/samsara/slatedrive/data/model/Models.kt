@@ -70,6 +70,8 @@ data class SystemStatus(
     val tripMaxSpeedMps: Float = 0f,
     val tripAvgSpeedMps: Float = 0f,
     val isStealthHudActive: Boolean = false,
+    val isRecordingAudio: Boolean = false,
+    val audioRecordingSeconds: Long = 0L,
     val weather: WeatherData = WeatherData(),
     val navigation: NavigationGuidance = NavigationGuidance(),
     val movementState: VehicleMovementState = VehicleMovementState.STATIONARY

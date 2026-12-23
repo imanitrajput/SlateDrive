@@ -2,62 +2,58 @@
 
 All notable changes and releases for the SlateDrive vehicle launcher.
 
-## [1.1.0] - 2026-12-21
+## [1.2.0] - 2026-12-23
 
 ### Added
-* **Turn-by-Turn Navigation Icons**: Replaced generic rotated arrows with 28 crisp vector maneuver icons from [Mapbox Directions Icons](https://github.com/mapbox/directions-icons) (CC0 1.0 Public Domain), covering straight, depart, standard/slight/sharp turns, U-turns, forks, merges, off-ramps/exits, T-junctions/end-of-road, directional roundabouts, and left/right arrivals across both the dashboard navigation card and Night Stealth HUD.
-* **Expanded Maneuver Parsing**: Improved `NavigationGuidanceHelper` to accurately detect roundabouts with exit direction, off-ramps/exits, merges, forks, end-of-road junctions, departures, and destination side.
-* **First-Run Name Onboarding**: Added a welcome prompt for new devices/installs with a 10-second auto-timeout that defaults the display name to `User` when no input is entered (cancels immediately as soon as the user types).
-* **Open Source Release (MIT License)**: Added the [MIT License](LICENSE) for public release and updated repository documentation accordingly.
-* **GitHub Link in About**: Added a direct link to `https://github.com/imanitrajput/SlateDrive` in the in-app **About** screen.
-* **Open Source Credits**: Added attribution and a link to Mapbox Directions Icons in both the in-app **About** screen and `README.md`.
+* **Adaptive Connectivity Tiles**: Toggle which quick controls appear (`Wi-Fi`, `Bluetooth`, `Hotspot`, `Mobile Data`) in **Settings → Behaviour**. The Connectivity card automatically scales its grid (**4 → 2×2**, **3 → 2+1**, **2 → 1×2**, **1 → full tile**, or **0 → hides card** to give extra room to **Display & Sound**).
+* **Global AMOLED Black Setting**: Moved AMOLED out of the theme switcher into a global **AMOLED Black in Dark Mode** toggle in **Settings → Personalisation**. When enabled, both **Dark** and **Auto** (at night) automatically use pure `#000000` black surfaces and wallpapers.
+* **1-Tap Audio Recording Quick Action**: Added an optional **Audio Recording** shortcut (`RECORD_AUDIO` runtime permission) that records cabin audio locally as `.m4a` into `Recordings/SlateDrive/`, shows a live `REC • mm:ss` timer on the button, and stops/saves automatically on the second tap.
+* **Custom Activity Quick Action**: Launch any exported activity from an installed app (with auto-discovered activity chips or manual `pkg/.Activity` entry) directly from the dashboard shortcut button.
 
 ### Changed
-* Changed the default display name and blank-name fallbacks consistently to `User`.
-* Disabled Android Auto Backup (`android:allowBackup="false"`) so stale preferences are not silently restored across devices or reinstalls (manual JSON export/import in Settings remains available).
-* Moved `play_store_512.png` out of `app/src/main/res/` to `docs/assets/` and removed redundant `app/.gitignore` and stray README formatting for a cleaner repository layout.
-* Enabled dashboard wallpapers in Light and AMOLED display modes and added in-drawer app uninstall support.
+* **Responsive Scaling & Slimmer Favourites Dock**: Reworked dashboard sizing into 3 tiers (`COMPACT`, `MEDIUM`, `EXPANDED`) driven by actual post-inset `BoxWithConstraints` dimensions. Slimmed the Favourites dock into a single sleek row on compact and medium tablets (such as 8.7" displays) and made Speedometer, Weather/Clock, Navigation, Media, and control-panel tiles self-sizing so hero sections have much more breathing room.
+* Simplified the **Quick Action Shortcut Button** by removing the manual custom-label field (labels, subtitles, and icons now update automatically) and replacing the redundant Mute quick action (mute is already next to the volume slider).
+* Simplified the dashboard theme switcher to **Light | Auto | Dark**.
+* Synced Android navigation bar icon contrast (`isAppearanceLightNavigationBars`) with Light/Dark/AMOLED themes.
 
 ### Fixed
-* **Home Button Navigation from Settings & App Drawer**: Overrode `MainActivity.onNewIntent` for `CATEGORY_HOME` intents on the `singleTask` activity so pressing the system Home button from Settings, App Drawer, or Stealth HUD returns directly to the launcher dashboard.
-* Prevented the onboarding dialog from flashing before DataStore preferences finish loading and avoided displaying any stale name behind the prompt.
+* **System Navigation Bar Overlap**: Applied `WindowInsets.safeDrawing` (horizontal + bottom) across Dashboard, Settings, and App Drawer so 3-button navigation bars and cutouts never overlap controls or Favourites labels.
+* Fixed text/slider clipping on mid-size tablets (e.g. Xiaomi Pad 8.7"), eliminated `AMOLED` wrapping in the theme switcher, fixed `Auto` brightness chip pill padding, and removed the duplicate degree symbol (`24° °C` → `24°C`) in the weather tile.
+* Automatically migrates legacy saved `AMOLED` theme and `TOGGLE_MUTE` quick action preferences.
 
-## [1.0.0] - 2026-10-18 - Initial Release
+## [1.1.0] - 2026-12-21 - First Public Release (MIT License)
 
-Initial release of **SlateDrive**, a distraction-free automotive dashboard and launcher designed for Android in-car tablets, head units, and smartphones.
+First public open-source release of **SlateDrive**, released under the [MIT License](LICENSE).
 
-### Highlights & Key Features
+### Highlights & Features
+
+* **Minimal Text Turn-by-Turn Navigation**:
+  * Compact navigation tile reading live turn-by-turn alerts from Google Maps, Waze, and other navigation apps — displaying maneuver icons, street instructions, and ETA without filling the whole screen with a map (with a one-tap **Open App** shortcut whenever you want the full map).
+  * 28 vector maneuver icons from [Mapbox Directions Icons](https://github.com/mapbox/directions-icons) (CC0 1.0 Public Domain) covering straight, depart, standard/slight/sharp turns, U-turns, forks, merges, off-ramps/exits, T-junctions, directional roundabouts, and left/right arrivals across both the dashboard card and Night Stealth HUD.
+  * Automatically switches to **Go Home** / **Search** shortcuts when idle.
 
 * **Automotive Bento Dashboard**:
-  * High-visibility glanceable tiles: Greeting & Vehicle Identity, Live GPS Speedometer & Trip Computer, Media Playback Controller, and customizable Favorites Dock.
-  * Real-time vehicle telemetry: dynamic driving context greetings (Parked, Cruising, Just Stopped), GPS speed display with km/h & mph support, and persistent trip metrics.
-  * Adaptive layout system: responsive multi-column layout for widescreen tablets (≥550dp) and intelligent 2-page swipeable pager for compact landscape smartphones.
+  * Glanceable landscape layout with personalized greeting, custom vehicle emblem upload (bring your own PNG/WebP), digital & analog GPS speedometer (**km/h** & **mph**), compass heading, live weather, and trip computer.
+  * **LHD / RHD** control rail mirroring so quick controls sit closest to the steering wheel.
+  * Adaptive sizing for both widescreen tablets (full 2×2 grid) and compact landscape displays (swipeable pager).
 
-* **Media & Navigation Hub**:
-  * Media session listener supporting Spotify, YouTube Music, Audible, and all standard Android media apps.
-  * Transport controls, seekable progress bar, active playback metadata, and album artwork extraction.
-  * Dedicated navigation launcher supporting Google Maps, Waze, and user-specified custom turn-by-turn navigation apps.
+* **Night Stealth HUD**:
+  * Pure-black (`#000000`) AMOLED driving view showing large speed, compass heading, active turn-by-turn guidance, and swipe gestures to skip tracks.
 
-* **Theming & Display Personalization**:
-  * Four display modes: **Light**, **Dark**, **AMOLED Black** (pure `#000000` power-saving mode for OLED panels), and **Auto** (day/night system follow).
-  * 6 cockpit-inspired accent color palettes (Slate Blue, Cockpit Amber, Crimson Redline, Electric Cyan, Velocity Blue, Motorsport Green).
-  * Hardware-accelerated dashboard wallpapers (Deep Navy Infotainment, Subtle Curves, and Solid Minimal Surface).
-  * Vehicle identity personalization with support for custom badge image uploads.
+* **Media & In-Car Controls**:
+  * Live media session controller with track metadata, album art, transport controls, and scrubbing seekbar.
+  * Quick toggles for Wi-Fi, Bluetooth, Hotspot, and Mobile Data, plus touch-friendly volume and brightness sliders and a configurable Quick Action button.
+  * **Speed-Dependent Volume Control (SDVC)** and **Ignition / ACC Automation** (auto-pause media on power loss).
 
-* **In-Car Control Center**:
-  * Left control rail providing quick access to Wi-Fi, Bluetooth, Mobile Data, and Hotspot toggles.
-  * Large, touch-friendly hardware volume and screen brightness sliders with automatic brightness toggle.
-  * Configurable Quick Action button for one-touch access to Dashcam/Camera, Mute, Screen Lock, or custom apps.
+* **Themes & Personalisation**:
+  * Four display modes (**Light**, **Dark**, **AMOLED Black**, **Auto**), 6 cockpit accent palettes, and dashboard wallpapers across all themes.
+  * First-run onboarding prompt for driver name with a 10-second auto-default to `User` when idle.
 
-* **All Apps Drawer & App Management**:
-  * Fast, searchable app grid with alphabetical sorting.
-  * In-drawer app options dialog: Launch, view system App Info, hide/unhide apps, and native uninstallation.
-  * Ability to hide unused apps from the primary launcher view.
+* **App Drawer & Dual-Mode Launcher**:
+  * Searchable app drawer with alphabetical sorting, hide/unhide management, system App Info, and uninstall support.
+  * Works as either your default Android `HOME` launcher (pressing Home from Settings, App Drawer, or Stealth HUD returns to the dashboard) or a standalone dashboard app.
 
-* **Flexible Deployment**:
-  * Dual-mode operation: Set as the default Android home launcher or run as a standalone dashboard app.
-  * Complete system settings shortcut integration directly from the navigation rail.
-
-* **Privacy & Efficiency**:
-  * 100% offline, local-first architecture with zero analytics, telemetry tracking, or cloud dependencies.
-  * Settings backup and restore via standard JSON file export/import.
+* **Privacy, Backup & Credits**:
+  * 100% offline, local-first architecture with no accounts, analytics, or ads.
+  * Manual JSON export/import in Settings for backup and restore.
+  * In-app **About** screen links to the [GitHub repository](https://github.com/imanitrajput/SlateDrive) and [Mapbox Directions Icons](https://github.com/mapbox/directions-icons) attribution.

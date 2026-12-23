@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,98 +81,107 @@ fun MediaCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = if (isCompact) 10.dp else 16.dp,
-                    end = if (isCompact) 10.dp else 16.dp,
-                    top = if (isCompact) 8.dp else 16.dp,
-                    bottom = if (isCompact) 8.dp else 16.dp
-                ),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isTight = isCompact || maxHeight < 185.dp || maxWidth < 340.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = if (isTight) 10.dp else 16.dp,
+                        end = if (isTight) 10.dp else 16.dp,
+                        top = if (isTight) 8.dp else 14.dp,
+                        bottom = if (isTight) 8.dp else 14.dp
+                    ),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(if (isCompact) 16.dp else 22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
-                    Text(
-                        text = "Now Playing",
-                        style = (if (isCompact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
-                            .copy(fontWeight = FontWeight.SemiBold, fontSize = if (isCompact) 13.sp else 18.sp),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                IconButton(
-                    onClick = onSelectMusicAppClick,
-                    modifier = Modifier.size(if (isCompact) 26.dp else 36.dp)
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Configure music options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (isCompact) 18.dp else 24.dp)
-                    )
-                }
-            }
-
-            if (!playbackState.hasNotificationPermission) {
-                // Permission required empty state
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(vertical = if (isCompact) 2.dp else 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Security,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(if (isCompact) 22.dp else 36.dp)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Media Session Access Required",
-                        style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall).copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Grant notification listener access to read now playing tracks and media controls.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isCompact) 10.sp else 12.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(if (isTight) 16.dp else 22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(if (isTight) 6.dp else 10.dp))
+                        Text(
+                            text = "Now Playing",
+                            style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
+                                .copy(fontWeight = FontWeight.SemiBold, fontSize = if (isTight) 13.sp else 18.sp),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(
+                        onClick = onSelectMusicAppClick,
+                        modifier = Modifier.size(if (isTight) 26.dp else 36.dp)
                     ) {
-                        Button(
-                            onClick = onGrantPermissionClick,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Grant Access", style = MaterialTheme.typography.labelSmall)
-                        }
-                        FilledTonalButton(
-                            onClick = onOpenMusicAppClick,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Open Music", style = MaterialTheme.typography.labelSmall)
-                        }
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Configure music options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(if (isTight) 18.dp else 22.dp)
+                        )
                     }
                 }
-            } else if (!playbackState.isAvailable) {
+
+                if (!playbackState.hasNotificationPermission) {
+                    // Permission required empty state
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(vertical = if (isTight) 2.dp else 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Security,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(if (isTight) 20.dp else 34.dp)
+                        )
+                        Spacer(modifier = Modifier.height(if (isTight) 2.dp else 4.dp))
+                        Text(
+                            text = if (isTight) "Media Access Required" else "Media Session Access Required",
+                            style = (if (isTight) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall)
+                                .copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = if (isTight) "Enable notification access for media controls."
+                            else "Grant notification listener access to read now playing tracks and media controls.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isTight) 10.sp else 12.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (isTight) 1 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        Spacer(modifier = Modifier.height(if (isTight) 4.dp else 8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = onGrantPermissionClick,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = if (isTight) 10.dp else 14.dp, vertical = 4.dp),
+                                modifier = Modifier.height(if (isTight) 30.dp else 36.dp)
+                            ) {
+                                Text("Grant Access", style = MaterialTheme.typography.labelSmall)
+                            }
+                            FilledTonalButton(
+                                onClick = onOpenMusicAppClick,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = if (isTight) 10.dp else 14.dp, vertical = 4.dp),
+                                modifier = Modifier.height(if (isTight) 30.dp else 36.dp)
+                            ) {
+                                Text("Open Music", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                } else if (!playbackState.isAvailable) {
                 // No active playback empty state
                 Column(
                     modifier = Modifier
@@ -314,13 +325,13 @@ fun MediaCard(
                                 .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                modifier = Modifier
-                                    .size(68.dp)
-                                    .clip(RoundedCornerShape(16.dp)),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
+                        Surface(
+                            modifier = Modifier
+                                .size(if (isTight) 46.dp else 64.dp)
+                                .clip(RoundedCornerShape(if (isTight) 12.dp else 16.dp)),
+                            shape = RoundedCornerShape(if (isTight) 12.dp else 16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
                                 if (playbackState.artwork != null) {
                                     Image(
                                         bitmap = playbackState.artwork.asImageBitmap(),
@@ -361,7 +372,7 @@ fun MediaCard(
                             ) {
                                 Text(
                                     text = playbackState.title,
-                                    style = MaterialTheme.typography.titleLarge
+                                    style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
                                         .copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -369,7 +380,7 @@ fun MediaCard(
                                 )
                                 Text(
                                     text = playbackState.artist.ifBlank { "Unknown Artist" },
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = (if (isTight) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -417,13 +428,13 @@ fun MediaCard(
                                     contentColor = MaterialTheme.colorScheme.onSurface
                                 ),
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(if (isTight) 34.dp else 46.dp)
                                     .semantics { contentDescription = "Previous Track" }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipPrevious,
                                     contentDescription = null,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(if (isTight) 18.dp else 24.dp)
                                 )
                             }
 
@@ -435,13 +446,13 @@ fun MediaCard(
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 ),
                                 modifier = Modifier
-                                    .size(60.dp)
+                                    .size(if (isTight) 42.dp else 56.dp)
                                     .semantics { contentDescription = if (playbackState.isPlaying) "Pause" else "Play" }
                             ) {
                                 Icon(
                                     imageVector = if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = null,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(if (isTight) 22.dp else 30.dp)
                                 )
                             }
 
@@ -453,13 +464,13 @@ fun MediaCard(
                                     contentColor = MaterialTheme.colorScheme.onSurface
                                 ),
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(if (isTight) 34.dp else 46.dp)
                                     .semantics { contentDescription = "Next Track" }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipNext,
                                     contentDescription = null,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(if (isTight) 18.dp else 24.dp)
                                 )
                             }
                         }
@@ -492,8 +503,8 @@ fun MediaCard(
                             }
                         },
                         enabled = playbackState.hasNotificationPermission && durMs > 0,
-                        trackHeight = if (isCompact) 8.dp else SLATE_SLIDER_TRACK_HEIGHT,
-                        containerHeight = if (isCompact) 18.dp else SLATE_SLIDER_CONTAINER_HEIGHT,
+                        trackHeight = if (isTight) 8.dp else SLATE_SLIDER_TRACK_HEIGHT,
+                        containerHeight = if (isTight) 18.dp else SLATE_SLIDER_CONTAINER_HEIGHT,
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics { contentDescription = "Media playback seek bar" }
@@ -507,17 +518,18 @@ fun MediaCard(
                     ) {
                         Text(
                             text = formatTime(displayTimeMs),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isCompact) 9.sp else 10.sp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isTight) 9.sp else 10.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = formatTime(durMs),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isCompact) 9.sp else 10.sp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isTight) 9.sp else 10.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
+        }
         }
     }
 }

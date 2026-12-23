@@ -140,6 +140,44 @@ fun DashboardLightPreview() {
     }
 }
 
+@Preview(name = "Dashboard - 8.7\" Tablet Dark (Xiaomi Pad)", widthDp = 950, heightDp = 520, showBackground = true)
+@Composable
+fun DashboardMediumTabletPreview() {
+    RoadlineTheme(themeMode = ThemeMode.DARK) {
+        DashboardScreen(
+            status = sampleStatus,
+            settings = sampleSettingsDark,
+            playbackState = samplePlayback,
+            favouriteApps = sampleFavourites,
+            installedApps = sampleFavourites,
+            greetingPrefix = "Good evening",
+            isDarkTheme = true,
+            onWifiClick = {},
+            onBluetoothClick = {},
+            onBrightnessChange = { _ -> },
+            onToggleAutoBrightness = {},
+            onVolumeChange = { _ -> },
+            onToggleMute = {},
+            onThemeModeSelect = { _ -> },
+            onSettingsClick = {},
+            onCarModeClick = {},
+            onGoHomeClick = {},
+            onSearchClick = {},
+            onPlayPauseClick = {},
+            onSkipNextClick = {},
+            onSkipPreviousClick = {},
+            onOpenMusicAppClick = {},
+            onGrantNotificationPermissionClick = {},
+            onAppClick = { _ -> },
+            onAllAppsClick = {},
+            onSetFavouriteSlot = { _, _ -> },
+            onRemoveFavouriteSlot = { _ -> },
+            onSetPreferredNavApp = { _ -> },
+            onSetPreferredMusicApp = { _ -> }
+        )
+    }
+}
+
 @Preview(name = "Dashboard - Phone Landscape Dark", widthDp = 840, heightDp = 390, showBackground = true)
 @Composable
 fun DashboardPhoneLandscapePreview() {

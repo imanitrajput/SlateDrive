@@ -132,6 +132,58 @@ class AppDiscoveryManager(private val context: Context) {
         }
     }
 
+    fun getExportedActivities(targetPackage: String): List<String> {
+        if (targetPackage.isBlank()) return emptyList()
+        return try {
+            @Suppress("DEPRECATION")
+            val pkgInfo = packageManager.getPackageInfo(targetPackage, PackageManager.GET_ACTIVITIES)
+            pkgInfo.activities
+                ?.filter { it.exported && it.enabled }
+                ?.map { it.name }
+                ?.distinct()
+                ?.sorted()
+                ?: emptyList()
+        } catch (e: Exception) {
+            Log.w(tag, "Unable to list exported activities for $targetPackage: ${e.message}")
+            emptyList()
+        }
+    }
+
+    fun launchCustomActivity(targetPackage: String, activityName: String): Boolean {
+        val rawActivity = activityName.trim()
+        if (targetPackage.isBlank() && rawActivity.isBlank()) return false
+
+        // Support "com.example.pkg/.MyActivity" or "com.example.pkg/com.example.MyActivity" syntax
+        val (pkg, cls) = if (rawActivity.contains("/")) {
+            val parts = rawActivity.split("/", limit = 2)
+            parts[0].trim() to parts[1].trim()
+        } else {
+            targetPackage.trim() to rawActivity
+        }
+
+        if (cls.isBlank()) {
+            return if (pkg.isNotBlank()) launchApp(pkg) else false
+        }
+
+        val resolvedClass = if (cls.startsWith(".") && pkg.isNotBlank()) {
+            "$pkg$cls"
+        } else {
+            cls
+        }
+
+        return try {
+            val intent = Intent().apply {
+                setClassName(pkg, resolvedClass)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.e(tag, "Error launching custom activity $pkg/$resolvedClass", e)
+            false
+        }
+    }
+
     fun launchNavigation(preferredPackage: String, query: String? = null): Boolean {
         // If preferred package is installed, try launching it
         if (preferredPackage.isNotBlank()) {

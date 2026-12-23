@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,7 +56,8 @@ fun FavouritesDock(
     onEditFavouritesClick: () -> Unit,
     onAllAppsClick: () -> Unit,
     hapticFeedbackEnabled: Boolean = true,
-    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
+    isMedium: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -66,67 +69,27 @@ fun FavouritesDock(
 
     val slotCount = favourites.size.coerceIn(4, 6)
     val isDense = slotCount > 4
+    val useSlimRow = isCompact || isMedium
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(if (useSlimRow) 18.dp else 22.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = if (isCompact) 12.dp else 20.dp,
-                vertical = if (isCompact) 8.dp else 14.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
-        ) {
-            // Header Row
+        if (useSlimRow) {
+            // Slim single-row dock for compact phones & medium tablets (maximizes vertical room for hero tiles)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (isCompact) 8.dp else 12.dp,
+                        vertical = if (isCompact) 5.dp else 7.dp
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Favourites",
-                        style = (if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                // Edit Button
-                FilledTonalButton(
-                    onClick = {
-                        performHaptic()
-                        onEditFavouritesClick()
-                    },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "Edit", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-
-            // Tiles Row (dynamic favourite slots + 1 All Apps tile)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Dynamic slots (4, 5, or 6)
                 for (i in 0 until slotCount) {
                     val app = favourites.getOrNull(i)
                     if (app != null) {
@@ -137,6 +100,7 @@ fun FavouritesDock(
                                 onAppClick(app.packageName)
                             },
                             isCompact = isCompact,
+                            isMedium = isMedium,
                             isDense = isDense,
                             modifier = Modifier.weight(1f)
                         )
@@ -148,34 +112,162 @@ fun FavouritesDock(
                                 onAddSlotClick(i)
                             },
                             isCompact = isCompact,
+                            isMedium = isMedium,
                             isDense = isDense,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                // Divider line between favourites and All Apps
+                // Divider between favourites and utility actions
                 Surface(
                     modifier = Modifier
-                        .height(if (isCompact) (if (isDense) 44.dp else 52.dp) else (if (isDense) 58.dp else 70.dp))
+                        .height(if (isCompact) 34.dp else 40.dp)
                         .width(1.dp)
-                        .padding(horizontal = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
+                        .padding(horizontal = 3.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 ) {}
 
-                // All Apps Tile
                 AllAppsTileItem(
                     onClick = {
                         performHaptic()
                         onAllAppsClick()
                     },
                     isCompact = isCompact,
+                    isMedium = isMedium,
                     isDense = isDense,
                     modifier = Modifier.weight(1f)
                 )
+
+                // Compact Edit icon button instead of a full header row
+                FilledTonalIconButton(
+                    onClick = {
+                        performHaptic()
+                        onEditFavouritesClick()
+                    },
+                    modifier = Modifier
+                        .size(if (isCompact) 32.dp else 36.dp)
+                        .semantics { contentDescription = "Edit favourites" }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(if (isCompact) 15.dp else 17.dp)
+                    )
+                }
+            }
+        } else {
+            // Expanded tablet dock: streamlined header + balanced tiles
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Favourites",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            performHaptic()
+                            onEditFavouritesClick()
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(text = "Edit", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (i in 0 until slotCount) {
+                        val app = favourites.getOrNull(i)
+                        if (app != null) {
+                            AppTileItem(
+                                app = app,
+                                onClick = {
+                                    performHaptic()
+                                    onAppClick(app.packageName)
+                                },
+                                isCompact = false,
+                                isMedium = false,
+                                isDense = isDense,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            EmptyAppTileItem(
+                                slotIndex = i,
+                                onClick = {
+                                    performHaptic()
+                                    onAddSlotClick(i)
+                                },
+                                isCompact = false,
+                                isMedium = false,
+                                isDense = isDense,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .height(if (isDense) 48.dp else 56.dp)
+                            .width(1.dp)
+                            .padding(horizontal = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    ) {}
+
+                    AllAppsTileItem(
+                        onClick = {
+                            performHaptic()
+                            onAllAppsClick()
+                        },
+                        isCompact = false,
+                        isMedium = false,
+                        isDense = isDense,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
+}
+
+private fun dockTileSize(isCompact: Boolean, isMedium: Boolean, isDense: Boolean) = when {
+    isCompact -> if (isDense) 38.dp else 44.dp
+    isMedium -> if (isDense) 44.dp else 50.dp
+    else -> if (isDense) 56.dp else 66.dp
+}
+
+private fun dockTileShape(isCompact: Boolean, isMedium: Boolean, isDense: Boolean) = when {
+    isCompact || isMedium || isDense -> RoundedCornerShape(14.dp)
+    else -> RoundedCornerShape(18.dp)
 }
 
 @Composable
@@ -183,11 +275,12 @@ fun AppTileItem(
     app: AppInfo,
     onClick: () -> Unit,
     isCompact: Boolean = false,
+    isMedium: Boolean = false,
     isDense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val tileSize = if (isCompact) (if (isDense) 48.dp else 62.dp) else (if (isDense) 68.dp else 86.dp)
-    val tileShape = if (isCompact || isDense) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+    val tileSize = dockTileSize(isCompact, isMedium, isDense)
+    val tileShape = dockTileShape(isCompact, isMedium, isDense)
 
     Column(
         modifier = modifier
@@ -202,10 +295,14 @@ fun AppTileItem(
             tileSize = tileSize,
             shape = tileShape
         )
-        Spacer(modifier = Modifier.height(if (isCompact || isDense) 4.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact || isMedium) 2.dp else 5.dp))
         Text(
             text = app.label,
-            style = if (isCompact || isDense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = if (isCompact || isMedium || isDense) {
+                MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -219,11 +316,12 @@ fun EmptyAppTileItem(
     slotIndex: Int,
     onClick: () -> Unit,
     isCompact: Boolean = false,
+    isMedium: Boolean = false,
     isDense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val tileSize = if (isCompact) (if (isDense) 48.dp else 62.dp) else (if (isDense) 68.dp else 86.dp)
-    val tileShape = if (isCompact || isDense) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+    val tileSize = dockTileSize(isCompact, isMedium, isDense)
+    val tileShape = dockTileShape(isCompact, isMedium, isDense)
 
     Column(
         modifier = modifier
@@ -244,14 +342,18 @@ fun EmptyAppTileItem(
                     imageVector = Icons.Default.Add,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(if (isCompact || isDense) 20.dp else 32.dp)
+                    modifier = Modifier.size(tileSize * 0.42f)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(if (isCompact || isDense) 4.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact || isMedium) 2.dp else 5.dp))
         Text(
             text = "Add",
-            style = if (isCompact || isDense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            style = if (isCompact || isMedium || isDense) {
+                MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp)
+            } else {
+                MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             textAlign = TextAlign.Center
@@ -263,11 +365,12 @@ fun EmptyAppTileItem(
 fun AllAppsTileItem(
     onClick: () -> Unit,
     isCompact: Boolean = false,
+    isMedium: Boolean = false,
     isDense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val tileSize = if (isCompact) (if (isDense) 48.dp else 62.dp) else (if (isDense) 68.dp else 86.dp)
-    val tileShape = if (isCompact || isDense) RoundedCornerShape(16.dp) else RoundedCornerShape(22.dp)
+    val tileSize = dockTileSize(isCompact, isMedium, isDense)
+    val tileShape = dockTileShape(isCompact, isMedium, isDense)
 
     Column(
         modifier = modifier
@@ -288,14 +391,18 @@ fun AllAppsTileItem(
                     imageVector = Icons.Default.Apps,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(if (isCompact || isDense) 24.dp else 38.dp)
+                    modifier = Modifier.size(tileSize * 0.48f)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(if (isCompact || isDense) 4.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact || isMedium) 2.dp else 5.dp))
         Text(
             text = "All Apps",
-            style = if (isCompact || isDense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = if (isCompact || isMedium || isDense) {
+                MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             textAlign = TextAlign.Center
@@ -308,9 +415,10 @@ fun HomeScreenAppIcon(
     drawable: Drawable?,
     label: String,
     modifier: Modifier = Modifier,
-    tileSize: androidx.compose.ui.unit.Dp = 86.dp,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp)
+    tileSize: androidx.compose.ui.unit.Dp = 66.dp,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp)
 ) {
+    val innerIconSize = tileSize * 0.68f
     if (drawable == null) {
         Surface(
             modifier = modifier
@@ -324,7 +432,7 @@ fun HomeScreenAppIcon(
                     imageVector = Icons.Default.Apps,
                     contentDescription = label,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(tileSize * 0.45f)
                 )
             }
         }
@@ -385,7 +493,7 @@ fun HomeScreenAppIcon(
                         DrawableImage(
                             drawable = drawable,
                             contentDescription = label,
-                            modifier = Modifier.size(56.dp)
+                            modifier = Modifier.size(innerIconSize)
                         )
                     }
                 }
@@ -402,7 +510,7 @@ fun HomeScreenAppIcon(
                     DrawableImage(
                         drawable = drawable,
                         contentDescription = label,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(innerIconSize)
                     )
                 }
             }

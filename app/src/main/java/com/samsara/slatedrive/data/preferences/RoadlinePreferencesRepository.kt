@@ -35,6 +35,7 @@ data class RoadlineSettings(
     val vehicleBrand: VehicleBrand = VehicleBrand.NONE,
     val customLogoUri: String = "",
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val useAmoledDark: Boolean = false,
     val accentColor: AccentColor = AccentColor.SLATE_BLUE,
     val brightnessMode: BrightnessMode = BrightnessMode.MANUAL,
     val manualBrightness: Float = 0.70f,
@@ -55,7 +56,12 @@ data class RoadlineSettings(
     val quickActionType: QuickActionType = QuickActionType.TOGGLE_KEEP_SCREEN_ON,
     val quickActionLabel: String = "Drive Mode",
     val quickActionPackage: String = "",
+    val quickActionActivityName: String = "",
     val quickActionIcon: QuickActionIcon = QuickActionIcon.CAR,
+    val showWifiTile: Boolean = true,
+    val showBluetoothTile: Boolean = true,
+    val showHotspotTile: Boolean = true,
+    val showMobileDataTile: Boolean = true,
     val homeAddress: String = "",
     val hiddenPackages: List<String> = emptyList(),
     val controlPanelPosition: ControlPanelPosition = ControlPanelPosition.LEFT,
@@ -73,6 +79,7 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val VEHICLE_BRAND = stringPreferencesKey("vehicle_brand")
         val CUSTOM_LOGO_URI = stringPreferencesKey("custom_logo_uri")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val USE_AMOLED_DARK = booleanPreferencesKey("use_amoled_dark")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val BRIGHTNESS_MODE = stringPreferencesKey("brightness_mode")
         val MANUAL_BRIGHTNESS = floatPreferencesKey("manual_brightness")
@@ -93,7 +100,12 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val QUICK_ACTION_TYPE = stringPreferencesKey("quick_action_type")
         val QUICK_ACTION_LABEL = stringPreferencesKey("quick_action_label")
         val QUICK_ACTION_PACKAGE = stringPreferencesKey("quick_action_package")
+        val QUICK_ACTION_ACTIVITY_NAME = stringPreferencesKey("quick_action_activity_name")
         val QUICK_ACTION_ICON = stringPreferencesKey("quick_action_icon")
+        val SHOW_WIFI_TILE = booleanPreferencesKey("show_wifi_tile")
+        val SHOW_BLUETOOTH_TILE = booleanPreferencesKey("show_bluetooth_tile")
+        val SHOW_HOTSPOT_TILE = booleanPreferencesKey("show_hotspot_tile")
+        val SHOW_MOBILE_DATA_TILE = booleanPreferencesKey("show_mobile_data_tile")
         val HOME_ADDRESS = stringPreferencesKey("home_address")
         val HIDDEN_PACKAGES = stringPreferencesKey("hidden_packages")
         val CONTROL_PANEL_POSITION = stringPreferencesKey("control_panel_position")
@@ -139,11 +151,17 @@ class RoadlinePreferencesRepository(private val context: Context) {
             }
 
             val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name
-            val theme = try {
-                ThemeMode.valueOf(themeName)
-            } catch (e: Exception) {
+            val legacyAmoled = themeName == "AMOLED"
+            val theme = if (legacyAmoled) {
                 ThemeMode.DARK
+            } else {
+                try {
+                    ThemeMode.valueOf(themeName)
+                } catch (e: Exception) {
+                    ThemeMode.DARK
+                }
             }
+            val useAmoledDark = (prefs[Keys.USE_AMOLED_DARK] ?: false) || legacyAmoled
 
             val brightnessModeName = prefs[Keys.BRIGHTNESS_MODE] ?: BrightnessMode.MANUAL.name
             val brightnessMode = try {
@@ -167,10 +185,14 @@ class RoadlinePreferencesRepository(private val context: Context) {
             }
 
             val actionTypeName = prefs[Keys.QUICK_ACTION_TYPE] ?: QuickActionType.TOGGLE_KEEP_SCREEN_ON.name
-            val actionType = try {
-                QuickActionType.valueOf(actionTypeName)
-            } catch (e: Exception) {
+            val actionType = if (actionTypeName == "TOGGLE_MUTE") {
                 QuickActionType.TOGGLE_KEEP_SCREEN_ON
+            } else {
+                try {
+                    QuickActionType.valueOf(actionTypeName)
+                } catch (e: Exception) {
+                    QuickActionType.TOGGLE_KEEP_SCREEN_ON
+                }
             }
 
             val actionIconName = prefs[Keys.QUICK_ACTION_ICON] ?: QuickActionIcon.CAR.name
@@ -216,6 +238,7 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 vehicleBrand = brand,
                 customLogoUri = prefs[Keys.CUSTOM_LOGO_URI] ?: "",
                 themeMode = theme,
+                useAmoledDark = useAmoledDark,
                 accentColor = accentColor,
                 brightnessMode = brightnessMode,
                 manualBrightness = prefs[Keys.MANUAL_BRIGHTNESS] ?: 0.70f,
@@ -236,7 +259,12 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 quickActionType = actionType,
                 quickActionLabel = prefs[Keys.QUICK_ACTION_LABEL] ?: "Drive Mode",
                 quickActionPackage = prefs[Keys.QUICK_ACTION_PACKAGE] ?: "",
+                quickActionActivityName = prefs[Keys.QUICK_ACTION_ACTIVITY_NAME] ?: "",
                 quickActionIcon = actionIcon,
+                showWifiTile = prefs[Keys.SHOW_WIFI_TILE] ?: true,
+                showBluetoothTile = prefs[Keys.SHOW_BLUETOOTH_TILE] ?: true,
+                showHotspotTile = prefs[Keys.SHOW_HOTSPOT_TILE] ?: true,
+                showMobileDataTile = prefs[Keys.SHOW_MOBILE_DATA_TILE] ?: true,
                 homeAddress = prefs[Keys.HOME_ADDRESS] ?: "",
                 hiddenPackages = hidden,
                 controlPanelPosition = controlPanelPos,
@@ -266,6 +294,10 @@ class RoadlinePreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setUseAmoledDark(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.USE_AMOLED_DARK] = enabled }
     }
 
     suspend fun setAccentColor(accent: AccentColor) {
@@ -352,8 +384,28 @@ class RoadlinePreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.QUICK_ACTION_PACKAGE] = pkg }
     }
 
+    suspend fun setQuickActionActivityName(activityName: String) {
+        context.dataStore.edit { it[Keys.QUICK_ACTION_ACTIVITY_NAME] = activityName.trim() }
+    }
+
     suspend fun setQuickActionIcon(icon: QuickActionIcon) {
         context.dataStore.edit { it[Keys.QUICK_ACTION_ICON] = icon.name }
+    }
+
+    suspend fun setShowWifiTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_WIFI_TILE] = show }
+    }
+
+    suspend fun setShowBluetoothTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_BLUETOOTH_TILE] = show }
+    }
+
+    suspend fun setShowHotspotTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_HOTSPOT_TILE] = show }
+    }
+
+    suspend fun setShowMobileDataTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_MOBILE_DATA_TILE] = show }
     }
 
     suspend fun setHomeAddress(address: String) {
@@ -401,6 +453,7 @@ class RoadlinePreferencesRepository(private val context: Context) {
         json.put("vehicleBrand", settings.vehicleBrand.name)
         json.put("customLogoUri", settings.customLogoUri)
         json.put("themeMode", settings.themeMode.name)
+        json.put("useAmoledDark", settings.useAmoledDark)
         json.put("accentColor", settings.accentColor.name)
         json.put("brightnessMode", settings.brightnessMode.name)
         json.put("manualBrightness", settings.manualBrightness.toDouble())
@@ -421,7 +474,12 @@ class RoadlinePreferencesRepository(private val context: Context) {
         json.put("quickActionType", settings.quickActionType.name)
         json.put("quickActionLabel", settings.quickActionLabel)
         json.put("quickActionPackage", settings.quickActionPackage)
+        json.put("quickActionActivityName", settings.quickActionActivityName)
         json.put("quickActionIcon", settings.quickActionIcon.name)
+        json.put("showWifiTile", settings.showWifiTile)
+        json.put("showBluetoothTile", settings.showBluetoothTile)
+        json.put("showHotspotTile", settings.showHotspotTile)
+        json.put("showMobileDataTile", settings.showMobileDataTile)
         json.put("homeAddress", settings.homeAddress)
         json.put("hiddenPackages", JSONArray(settings.hiddenPackages))
         json.put("controlPanelPosition", settings.controlPanelPosition.name)
@@ -440,7 +498,16 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 if (json.has("userName")) prefs[Keys.USER_NAME] = json.getString("userName")
                 if (json.has("vehicleBrand")) prefs[Keys.VEHICLE_BRAND] = json.getString("vehicleBrand")
                 if (json.has("customLogoUri")) prefs[Keys.CUSTOM_LOGO_URI] = json.getString("customLogoUri")
-                if (json.has("themeMode")) prefs[Keys.THEME_MODE] = json.getString("themeMode")
+                if (json.has("themeMode")) {
+                    val importedTheme = json.getString("themeMode")
+                    if (importedTheme == "AMOLED") {
+                        prefs[Keys.THEME_MODE] = ThemeMode.DARK.name
+                        prefs[Keys.USE_AMOLED_DARK] = true
+                    } else {
+                        prefs[Keys.THEME_MODE] = importedTheme
+                    }
+                }
+                if (json.has("useAmoledDark")) prefs[Keys.USE_AMOLED_DARK] = json.getBoolean("useAmoledDark")
                 if (json.has("accentColor")) prefs[Keys.ACCENT_COLOR] = json.getString("accentColor")
                 if (json.has("brightnessMode")) prefs[Keys.BRIGHTNESS_MODE] = json.getString("brightnessMode")
                 if (json.has("manualBrightness")) prefs[Keys.MANUAL_BRIGHTNESS] = json.getDouble("manualBrightness").toFloat()
@@ -462,10 +529,22 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 if (json.has("showGpsSpeed")) prefs[Keys.SHOW_GPS_SPEED] = json.getBoolean("showGpsSpeed")
                 if (json.has("speedUnit")) prefs[Keys.SPEED_UNIT] = json.getString("speedUnit")
                 if (json.has("temperatureUnit")) prefs[Keys.TEMPERATURE_UNIT] = json.getString("temperatureUnit")
-                if (json.has("quickActionType")) prefs[Keys.QUICK_ACTION_TYPE] = json.getString("quickActionType")
+                if (json.has("quickActionType")) {
+                    val importedAction = json.getString("quickActionType")
+                    prefs[Keys.QUICK_ACTION_TYPE] = if (importedAction == "TOGGLE_MUTE") {
+                        QuickActionType.TOGGLE_KEEP_SCREEN_ON.name
+                    } else {
+                        importedAction
+                    }
+                }
                 if (json.has("quickActionLabel")) prefs[Keys.QUICK_ACTION_LABEL] = json.getString("quickActionLabel")
                 if (json.has("quickActionPackage")) prefs[Keys.QUICK_ACTION_PACKAGE] = json.getString("quickActionPackage")
+                if (json.has("quickActionActivityName")) prefs[Keys.QUICK_ACTION_ACTIVITY_NAME] = json.getString("quickActionActivityName")
                 if (json.has("quickActionIcon")) prefs[Keys.QUICK_ACTION_ICON] = json.getString("quickActionIcon")
+                if (json.has("showWifiTile")) prefs[Keys.SHOW_WIFI_TILE] = json.getBoolean("showWifiTile")
+                if (json.has("showBluetoothTile")) prefs[Keys.SHOW_BLUETOOTH_TILE] = json.getBoolean("showBluetoothTile")
+                if (json.has("showHotspotTile")) prefs[Keys.SHOW_HOTSPOT_TILE] = json.getBoolean("showHotspotTile")
+                if (json.has("showMobileDataTile")) prefs[Keys.SHOW_MOBILE_DATA_TILE] = json.getBoolean("showMobileDataTile")
                 if (json.has("homeAddress")) prefs[Keys.HOME_ADDRESS] = json.getString("homeAddress")
                 if (json.has("hiddenPackages")) {
                     val arr = json.getJSONArray("hiddenPackages")

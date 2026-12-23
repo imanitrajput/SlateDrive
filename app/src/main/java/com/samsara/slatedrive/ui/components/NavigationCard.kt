@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,20 +76,27 @@ fun NavigationCard(
     ) {
         if (guidance.isActive) {
             // ── Dynamic Active Navigation Mode (Turn-by-Turn Instruction & Arrow) ──
-            ActiveNavigationContent(
-                guidance = guidance,
-                onOpenAppClick = onOpenActiveNavigationClick,
-                isCompact = isCompact
-            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val tight = isCompact || maxHeight < 185.dp || maxWidth < 340.dp
+                ActiveNavigationContent(
+                    guidance = guidance,
+                    onOpenAppClick = onOpenActiveNavigationClick,
+                    isCompact = tight
+                )
+            }
         } else {
             // ── Idle Mode: Go Home & Search Shortcuts ─────────────────────────
-            IdleNavigationContent(
-                homeAddress = homeAddress,
-                onGoHomeClick = onGoHomeClick,
-                onSearchClick = onSearchClick,
-                onSelectNavAppClick = onSelectNavAppClick,
-                isCompact = isCompact
-            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val tightHeight = maxHeight < 185.dp
+                IdleNavigationContent(
+                    homeAddress = homeAddress,
+                    onGoHomeClick = onGoHomeClick,
+                    onSearchClick = onSearchClick,
+                    onSelectNavAppClick = onSelectNavAppClick,
+                    isCompact = isCompact,
+                    isTight = tightHeight || maxWidth < 340.dp
+                )
+            }
         }
     }
 }
@@ -303,12 +311,17 @@ private fun IdleNavigationContent(
     onGoHomeClick: () -> Unit,
     onSearchClick: () -> Unit,
     onSelectNavAppClick: () -> Unit,
-    isCompact: Boolean
+    isCompact: Boolean,
+    isTight: Boolean = false
 ) {
+    val compactPad = isCompact || isTight
+    val iconCircle = if (isTight) 32.dp else 42.dp
+    val iconGlyph = if (isTight) 18.dp else 24.dp
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(if (isCompact) 10.dp else 16.dp),
+            .padding(if (compactPad) 10.dp else 16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         // Header
@@ -322,24 +335,25 @@ private fun IdleNavigationContent(
                     imageVector = Icons.Default.NearMe,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(if (isCompact) 18.dp else 22.dp)
+                    modifier = Modifier.size(if (compactPad) 18.dp else 22.dp)
                 )
-                Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
+                Spacer(modifier = Modifier.width(if (compactPad) 6.dp else 10.dp))
                 Text(
                     text = "Navigation",
-                    style = (if (isCompact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
+                    style = (if (compactPad) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
                         .copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
             IconButton(
                 onClick = onSelectNavAppClick,
-                modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)
+                modifier = Modifier.size(if (compactPad) 28.dp else 36.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "Configure navigation app",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(if (compactPad) 18.dp else 22.dp)
                 )
             }
         }
@@ -437,50 +451,56 @@ private fun IdleNavigationContent(
                 }
             }
         } else {
-            // Standard Tablet Mode: 2 stacked action surfaces
+            // Standard / Medium Tablet Mode: 2 stacked action surfaces
+            Spacer(modifier = Modifier.height(if (isTight) 4.dp else 6.dp))
             // Action 1: Go Home
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(if (isTight) 12.dp else 14.dp))
                     .clickable(onClick = onGoHomeClick)
                     .semantics { contentDescription = "Go Home shortcut, launches navigation home" },
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(if (isTight) 12.dp else 14.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = if (isTight) 10.dp else 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(iconCircle)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Home,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(iconGlyph)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(if (isTight) 10.dp else 14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Go Home",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                                    .copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
                             )
                             Text(
                                 text = if (homeAddress.isNotBlank()) "Navigate to $homeAddress" else "Start navigation to home",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isTight) 10.sp else 12.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -491,57 +511,64 @@ private fun IdleNavigationContent(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(if (isTight) 13.dp else 16.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (isTight) 6.dp else 8.dp))
 
             // Action 2: Search Destination
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(if (isTight) 12.dp else 14.dp))
                     .clickable(onClick = onSearchClick)
                     .semantics { contentDescription = "Search destination shortcut, launches navigation destination search" },
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(if (isTight) 12.dp else 14.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = if (isTight) 10.dp else 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(iconCircle)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(iconGlyph)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(if (isTight) 10.dp else 14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Search",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                                    .copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
                             )
                             Text(
                                 text = "Find a place or address",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = if (isTight) 10.sp else 12.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -549,7 +576,7 @@ private fun IdleNavigationContent(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(if (isTight) 13.dp else 16.dp)
                     )
                 }
             }

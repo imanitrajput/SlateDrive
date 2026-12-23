@@ -12,6 +12,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -140,6 +145,7 @@ fun SettingsScreen(
     onSetUserName: (String) -> Unit,
     onSetVehicleBrand: (VehicleBrand) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetUseAmoledDark: (Boolean) -> Unit = {},
     onSetAccentColor: (AccentColor) -> Unit = {},
     onSetBrightnessMode: (BrightnessMode) -> Unit,
     onSetManualBrightness: (Float) -> Unit,
@@ -168,7 +174,13 @@ fun SettingsScreen(
     onSetQuickActionType: (QuickActionType) -> Unit = {},
     onSetQuickActionLabel: (String) -> Unit = {},
     onSetQuickActionPackage: (String) -> Unit = {},
+    onSetQuickActionActivityName: (String) -> Unit = {},
     onSetQuickActionIcon: (QuickActionIcon) -> Unit = {},
+    onGetExportedActivities: (String) -> List<String> = { emptyList() },
+    onSetShowWifiTile: (Boolean) -> Unit = {},
+    onSetShowBluetoothTile: (Boolean) -> Unit = {},
+    onSetShowHotspotTile: (Boolean) -> Unit = {},
+    onSetShowMobileDataTile: (Boolean) -> Unit = {},
     onSetIgnitionAutomationEnabled: (Boolean) -> Unit = {},
     onSetSdvcEnabled: (Boolean) -> Unit = {},
     onSetSdvcLevel: (Int) -> Unit = {},
@@ -191,7 +203,9 @@ fun SettingsScreen(
 
     Scaffold(
         modifier = modifier,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = WindowInsets.safeDrawing.only(
+            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+        ),
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Row(
@@ -324,6 +338,7 @@ fun SettingsScreen(
                             onSetUserName = onSetUserName,
                             onSetVehicleBrand = onSetVehicleBrand,
                             onSetThemeMode = onSetThemeMode,
+                            onSetUseAmoledDark = onSetUseAmoledDark,
                             onSetAccentColor = onSetAccentColor,
                             onSetWallpaperMode = onSetWallpaperMode,
                             onUploadCustomEmblem = onUploadCustomEmblem,
@@ -382,6 +397,12 @@ fun SettingsScreen(
                             onSetQuickActionType = onSetQuickActionType,
                             onSetQuickActionLabel = onSetQuickActionLabel,
                             onSetQuickActionIcon = onSetQuickActionIcon,
+                            onSetQuickActionActivityName = onSetQuickActionActivityName,
+                            onGetExportedActivities = onGetExportedActivities,
+                            onSetShowWifiTile = onSetShowWifiTile,
+                            onSetShowBluetoothTile = onSetShowBluetoothTile,
+                            onSetShowHotspotTile = onSetShowHotspotTile,
+                            onSetShowMobileDataTile = onSetShowMobileDataTile,
                             onSetIgnitionAutomationEnabled = onSetIgnitionAutomationEnabled,
                             onResetTrip = onResetTrip,
                             onPickQuickActionApp = {
@@ -428,6 +449,7 @@ fun SettingsScreen(
                     onSetPreferredMusicApp(app.packageName)
                 } else if (isPickingQuickActionApp) {
                     onSetQuickActionPackage(app.packageName)
+                    onSetQuickActionActivityName("")
                 }
                 activePickerTitle = null
                 activePickerSlot = null
@@ -470,6 +492,7 @@ private fun PersonalisationSettingsPane(
     onSetUserName: (String) -> Unit,
     onSetVehicleBrand: (VehicleBrand) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetUseAmoledDark: (Boolean) -> Unit,
     onSetAccentColor: (AccentColor) -> Unit,
     onSetWallpaperMode: (WallpaperMode) -> Unit,
     onUploadCustomEmblem: (Uri) -> Unit,
@@ -646,6 +669,30 @@ private fun PersonalisationSettingsPane(
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "AMOLED Black in Dark Mode",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Use pure #000000 black surfaces whenever Dark mode (or Auto at night) is active",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.useAmoledDark,
+                        onCheckedChange = onSetUseAmoledDark
+                    )
                 }
             }
         }
@@ -1475,6 +1522,7 @@ private fun DisplaySoundSettingsPane(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BehaviourSettingsPane(
     settings: RoadlineSettings,
@@ -1485,6 +1533,12 @@ private fun BehaviourSettingsPane(
     onSetQuickActionType: (QuickActionType) -> Unit,
     onSetQuickActionLabel: (String) -> Unit,
     onSetQuickActionIcon: (QuickActionIcon) -> Unit,
+    onSetQuickActionActivityName: (String) -> Unit,
+    onGetExportedActivities: (String) -> List<String>,
+    onSetShowWifiTile: (Boolean) -> Unit,
+    onSetShowBluetoothTile: (Boolean) -> Unit,
+    onSetShowHotspotTile: (Boolean) -> Unit,
+    onSetShowMobileDataTile: (Boolean) -> Unit,
     onSetIgnitionAutomationEnabled: (Boolean) -> Unit,
     onResetTrip: () -> Unit,
     onPickQuickActionApp: () -> Unit,
@@ -1492,7 +1546,16 @@ private fun BehaviourSettingsPane(
 ) {
     val scrollState = rememberScrollState()
     val context = LocalContext.current
-    var labelInput by remember(settings.quickActionLabel) { mutableStateOf(settings.quickActionLabel) }
+    var activityInput by remember(settings.quickActionActivityName) {
+        mutableStateOf(settings.quickActionActivityName)
+    }
+    val exportedActivities = remember(settings.quickActionPackage, settings.quickActionType) {
+        if (settings.quickActionType == QuickActionType.LAUNCH_CUSTOM_ACTIVITY && settings.quickActionPackage.isNotBlank()) {
+            onGetExportedActivities(settings.quickActionPackage)
+        } else {
+            emptyList()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1552,74 +1615,121 @@ private fun BehaviourSettingsPane(
             }
         }
 
-        // 2. Quick Action Shortcut Configuration (Evolved from Car Mode)
+        // 2. Quick Action Shortcut Configuration
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Quick Action Shortcut Button",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Configure the quick-access button at the bottom of the left control panel (replaces fixed Car Mode)",
+                    text = "Choose what the one-tap shortcut button next to Settings in the control panel does. Label and icon update automatically.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Action Type Selector
-                Text("Action Type", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                Row(
+                // Action Type Selector (wrapping nicely on any screen width)
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickActionType.values().forEach { type ->
                         FilterChip(
                             selected = settings.quickActionType == type,
                             onClick = { onSetQuickActionType(type) },
                             label = { Text(type.displayName) },
+                            leadingIcon = if (settings.quickActionType == type) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
                 }
 
-                // Custom Label
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = labelInput,
-                        onValueChange = { labelInput = it },
-                        label = { Text("Shortcut Label (e.g. Dashcam, OBD2, Drive Mode)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    Button(
-                        onClick = {
-                            onSetQuickActionLabel(labelInput)
-                            val lbl = labelInput.ifBlank { "Quick Action" }
-                            Toast.makeText(context, "Shortcut label saved: $lbl", Toast.LENGTH_SHORT).show()
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("Save")
+                // Clear explanation of currently selected action
+                Text(
+                    text = settings.quickActionType.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                // If Audio Recording: Optional Microphone Permission status & consent reminder
+                if (settings.quickActionType == QuickActionType.TOGGLE_AUDIO_RECORDING) {
+                    var hasMicPermission by remember {
+                        mutableStateOf(
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                        )
                     }
+                    val micPermissionLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        hasMicPermission = granted
+                        if (granted) {
+                            Toast.makeText(context, "Microphone permission granted", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = "Microphone Permission",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (hasMicPermission) {
+                                    "Granted • Saved locally to Recordings/SlateDrive"
+                                } else {
+                                    "Optional • Required to record audio with 1 tap"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (hasMicPermission) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!hasMicPermission) {
+                            FilledTonalButton(
+                                onClick = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Grant")
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Granted",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Note: Check local audio recording consent laws before recording conversations.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
-                // If Launch App: App Picker
-                if (settings.quickActionType == QuickActionType.LAUNCH_APP) {
+                // If Launch App or Custom Activity: App Picker, Activity Picker & Icon Picker
+                if (settings.quickActionType == QuickActionType.LAUNCH_APP ||
+                    settings.quickActionType == QuickActionType.LAUNCH_CUSTOM_ACTIVITY
+                ) {
                     val assignedApp = installedApps.find { it.packageName == settings.quickActionPackage }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("Assigned Application", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
                             Text(
                                 text = assignedApp?.label ?: if (settings.quickActionPackage.isNotBlank()) settings.quickActionPackage else "None (Tap to select)",
@@ -1631,33 +1741,133 @@ private fun BehaviourSettingsPane(
                             Text(if (assignedApp != null) "Change" else "Choose App")
                         }
                     }
-                }
 
-                // Icon Picker
-                Text("Button Icon", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    QuickActionIcon.values().forEach { iconOption ->
-                        val iconVector = when (iconOption) {
-                            QuickActionIcon.CAR -> Icons.Default.DirectionsCar
-                            QuickActionIcon.CAMERA -> Icons.Default.Videocam
-                            QuickActionIcon.SPEEDOMETER -> Icons.Default.Speed
-                            QuickActionIcon.DIAGNOSTICS -> Icons.Default.Build
-                            QuickActionIcon.POWER -> Icons.Default.PowerSettingsNew
-                            QuickActionIcon.SECURITY -> Icons.Default.Security
-                            QuickActionIcon.MUSIC -> Icons.Default.MusicNote
-                            QuickActionIcon.COMPASS -> Icons.Default.Navigation
-                            QuickActionIcon.MOON -> Icons.Default.Nightlight
+                    if (settings.quickActionType == QuickActionType.LAUNCH_CUSTOM_ACTIVITY) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = activityInput,
+                                onValueChange = { activityInput = it },
+                                label = { Text("Activity Class (or pkg/.Activity)") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    onSetQuickActionActivityName(activityInput)
+                                    Toast.makeText(context, "Custom activity saved", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("Save")
+                            }
                         }
+
+                        if (exportedActivities.isNotEmpty()) {
+                            Text(
+                                text = "Exported Activities (${exportedActivities.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                exportedActivities.take(25).forEach { act ->
+                                    val shortName = act.substringAfterLast('.')
+                                    FilterChip(
+                                        selected = settings.quickActionActivityName == act,
+                                        onClick = {
+                                            activityInput = act
+                                            onSetQuickActionActivityName(act)
+                                        },
+                                        label = { Text(shortName) },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                }
+                            }
+                        } else if (settings.quickActionPackage.isNotBlank()) {
+                            Text(
+                                text = "No exported activities found for this app — you can still type an activity class manually.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text("Button Icon", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickActionIcon.values().forEach { iconOption ->
+                            val iconVector = when (iconOption) {
+                                QuickActionIcon.CAR -> Icons.Default.DirectionsCar
+                                QuickActionIcon.CAMERA -> Icons.Default.Videocam
+                                QuickActionIcon.SPEEDOMETER -> Icons.Default.Speed
+                                QuickActionIcon.DIAGNOSTICS -> Icons.Default.Build
+                                QuickActionIcon.POWER -> Icons.Default.PowerSettingsNew
+                                QuickActionIcon.SECURITY -> Icons.Default.Security
+                                QuickActionIcon.MUSIC -> Icons.Default.MusicNote
+                                QuickActionIcon.COMPASS -> Icons.Default.Navigation
+                                QuickActionIcon.MOON -> Icons.Default.Nightlight
+                            }
+                            FilterChip(
+                                selected = settings.quickActionIcon == iconOption,
+                                onClick = { onSetQuickActionIcon(iconOption) },
+                                leadingIcon = { Icon(iconVector, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                label = { Text(iconOption.displayName) },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2b. Adaptive Connectivity Tiles
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Connectivity Tiles",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Choose which quick toggles appear in the Connectivity card. The grid scales automatically to fit (or hides when all are turned off).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val tileToggles = listOf(
+                        Triple("Wi-Fi", settings.showWifiTile, onSetShowWifiTile),
+                        Triple("Bluetooth", settings.showBluetoothTile, onSetShowBluetoothTile),
+                        Triple("Hotspot", settings.showHotspotTile, onSetShowHotspotTile),
+                        Triple("Mobile Data", settings.showMobileDataTile, onSetShowMobileDataTile)
+                    )
+                    tileToggles.forEach { (label, checked, onChange) ->
                         FilterChip(
-                            selected = settings.quickActionIcon == iconOption,
-                            onClick = { onSetQuickActionIcon(iconOption) },
-                            leadingIcon = { Icon(iconVector, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            label = { Text(iconOption.displayName) },
+                            selected = checked,
+                            onClick = { onChange(!checked) },
+                            label = { Text(label) },
+                            leadingIcon = if (checked) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
@@ -1911,7 +2121,7 @@ private fun AboutSettingsPane(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Version 1.1.0 • In-Car Tablet Dashboard",
+                        text = "Version 1.2.0 • In-Car Tablet Dashboard",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary
                     )

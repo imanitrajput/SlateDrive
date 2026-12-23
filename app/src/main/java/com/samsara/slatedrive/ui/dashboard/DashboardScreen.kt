@@ -6,15 +6,19 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -98,6 +102,7 @@ fun DashboardScreen(
     onSettingsClick: () -> Unit,
     onEditFavouritesClick: () -> Unit = onSettingsClick,
     onQuickActionClick: () -> Unit = {},
+    onStartAudioRecording: () -> Unit = {},
     onCarModeClick: () -> Unit = onQuickActionClick,
     onOpenActiveNavigationClick: () -> Unit = {},
     onGoHomeClick: () -> Unit,
@@ -128,6 +133,29 @@ fun DashboardScreen(
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { /* Location permission updated */ }
+
+    val micPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onStartAudioRecording()
+        }
+    }
+
+    val dashboardContext = androidx.compose.ui.platform.LocalContext.current
+    val handleQuickAction: () -> Unit = {
+        if (settings.quickActionType == com.samsara.slatedrive.data.model.QuickActionType.TOGGLE_AUDIO_RECORDING &&
+            !status.isRecordingAudio &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                dashboardContext,
+                android.Manifest.permission.RECORD_AUDIO
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            micPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+        } else {
+            onQuickActionClick()
+        }
+    }
 
     var activePicker by remember { mutableStateOf(PickerType.NONE) }
     var selectedSlotIndex by remember { mutableStateOf(0) }
@@ -171,105 +199,224 @@ fun DashboardScreen(
     DashboardWallpaper(
         mode = settings.wallpaperMode,
         isDark = isDarkTheme,
-        isAmoled = settings.themeMode == ThemeMode.AMOLED
+        isAmoled = isDarkTheme && settings.useAmoledDark
     ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            contentWindowInsets = WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+            ),
             modifier = modifier
         ) { paddingValues ->
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // Top Status Bar with optional GPS Speedometer
-                TopStatusBar(
-                    status = status,
-                    showGpsSpeed = settings.showGpsSpeed,
-                    speedUnit = settings.speedUnit
-                )
+                val usableHeight = maxHeight
+                val usableWidth = maxWidth
+                val isCompact = usableHeight < 470.dp
+                val isMedium = !isCompact && (usableHeight < 650.dp || usableWidth < 1080.dp)
 
-                // ── Full-Screen Bento Box Grid Blueprint ─────────────────────────
-                val isControlPanelOnRight = settings.controlPanelPosition == ControlPanelPosition.RIGHT
-                val tileGap = if (isCompactHeight) 8.dp else 12.dp
-                val headerHeight = if (isCompactHeight) 44.dp else 84.dp
-                val sidePadding = if (isCompactHeight) 8.dp else 14.dp
-                val bottomPadding = if (isCompactHeight) 6.dp else 12.dp
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Top Status Bar
+                    TopStatusBar(
+                        status = status,
+                        showGpsSpeed = settings.showGpsSpeed,
+                        speedUnit = settings.speedUnit,
+                        isMedium = isMedium,
+                        isCompact = isCompact
+                    )
 
-                // Wide Column: Top = Greetings, Middle = Bento Tiles (or Adaptive Pager), Bottom = Favorites Dock
-                @Composable
-                fun DashboardWideColumn(modifier: Modifier = Modifier) {
-                    Column(
-                        modifier = modifier.fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(tileGap)
-                    ) {
-                        // 1. Top Bento Tile: Greetings (with inline vehicle emblem on compact screens)
-                        val dynamicSubtitle = when (status.movementState) {
-                            VehicleMovementState.MOVING -> "Cruising • Eyes on the road"
-                            VehicleMovementState.JUST_STOPPED -> "Just stopped • Quick pause"
-                            VehicleMovementState.STATIONARY -> "Parked • Ready when you are"
-                        }
-                        GreetingsCard(
-                            greetingPrefix = greetingPrefix,
-                            userName = if (settings.hasCompletedOnboarding) settings.userName else "User",
-                            brand = settings.vehicleBrand,
-                            customLogoUri = settings.customLogoUri,
-                            onEmblemClick = onSettingsClick,
-                            subtitle = dynamicSubtitle,
-                            isCompact = isCompactHeight,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(headerHeight)
-                        )
+                    // ── Full-Screen Bento Box Grid Blueprint ─────────────────────────
+                    val isControlPanelOnRight = settings.controlPanelPosition == ControlPanelPosition.RIGHT
+                    val tileGap = when {
+                        isCompact -> 6.dp
+                        isMedium -> 8.dp
+                        else -> 12.dp
+                    }
+                    val headerHeight = when {
+                        isCompact -> 42.dp
+                        isMedium -> 50.dp
+                        else -> 76.dp
+                    }
+                    val sidePadding = when {
+                        isCompact -> 8.dp
+                        isMedium -> 10.dp
+                        else -> 14.dp
+                    }
+                    val bottomPadding = when {
+                        isCompact -> 4.dp
+                        isMedium -> 8.dp
+                        else -> 12.dp
+                    }
 
-                        // 2. Middle Bento Grid: 2×2 on standard tablet screens, Adaptive 1-row Pager on compact screens
-                        if (isCompactHeight) {
-                            // Compact Screen Pager Segment Selector
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val pageTitles = listOf("Navigation & Audio", "Instruments & Weather")
-                                pageTitles.forEachIndexed { index, title ->
-                                    val isSelected = pagerState.currentPage == index
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(28.dp)
-                                            .clickable {
-                                                scope.launch { pagerState.animateScrollToPage(index) }
+                    // Wide Column: Top = Greetings, Middle = Bento Tiles (or Adaptive Pager), Bottom = Favorites Dock
+                    @Composable
+                    fun DashboardWideColumn(modifier: Modifier = Modifier) {
+                        Column(
+                            modifier = modifier.fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(tileGap)
+                        ) {
+                            // 1. Top Bento Tile: Greetings (with inline vehicle emblem on compact screens)
+                            val dynamicSubtitle = when (status.movementState) {
+                                VehicleMovementState.MOVING -> "Cruising • Eyes on the road"
+                                VehicleMovementState.JUST_STOPPED -> "Just stopped • Quick pause"
+                                VehicleMovementState.STATIONARY -> "Parked • Ready when you are"
+                            }
+                            GreetingsCard(
+                                greetingPrefix = greetingPrefix,
+                                userName = if (settings.hasCompletedOnboarding) settings.userName else "User",
+                                brand = settings.vehicleBrand,
+                                customLogoUri = settings.customLogoUri,
+                                onEmblemClick = onSettingsClick,
+                                subtitle = dynamicSubtitle,
+                                isCompact = isCompact,
+                                isMedium = isMedium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(headerHeight)
+                            )
+
+                            // 2. Middle Bento Grid: 2×2 on medium/expanded tablets, Adaptive 1-row Pager on compact screens
+                            if (isCompact) {
+                                // Compact Screen Pager Segment Selector
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val pageTitles = listOf("Navigation & Audio", "Instruments & Weather")
+                                    pageTitles.forEachIndexed { index, title ->
+                                        val isSelected = pagerState.currentPage == index
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(28.dp)
+                                                .clickable {
+                                                    scope.launch { pagerState.animateScrollToPage(index) }
+                                                }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = title,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = title,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    }
+                                }
+
+                                // Horizontal Pager giving each card full vertical height
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    pageSpacing = tileGap
+                                ) { page ->
+                                    if (page == 0) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.spacedBy(tileGap)
+                                        ) {
+                                            NavigationCard(
+                                                guidance = status.navigation,
+                                                onOpenActiveNavigationClick = onOpenActiveNavigationClick,
+                                                onGoHomeClick = onGoHomeClick,
+                                                onSearchClick = onSearchClick,
+                                                onSelectNavAppClick = { activePicker = PickerType.PREFERRED_NAV },
+                                                homeAddress = settings.homeAddress,
+                                                isCompact = true,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                            )
+                                            MediaCard(
+                                                playbackState = playbackState,
+                                                onPlayPauseClick = onPlayPauseClick,
+                                                onSkipNextClick = onSkipNextClick,
+                                                onSkipPreviousClick = onSkipPreviousClick,
+                                                onOpenMusicAppClick = onOpenMusicAppClick,
+                                                onGrantPermissionClick = onGrantNotificationPermissionClick,
+                                                onSelectMusicAppClick = { activePicker = PickerType.PREFERRED_MUSIC },
+                                                onSeekTo = onSeekToClick,
+                                                isCompact = true,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                            )
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.spacedBy(tileGap)
+                                        ) {
+                                            SpeedometerTile(
+                                                status = status,
+                                                speedUnit = settings.speedUnit,
+                                                showGpsSpeed = settings.showGpsSpeed,
+                                                onResetTrip = onResetTrip,
+                                                isCompact = true,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                            )
+                                            WeatherDateTile(
+                                                status = status,
+                                                isCompact = true,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
                                             )
                                         }
                                     }
                                 }
-                            }
-
-                            // Horizontal Pager giving each card full vertical height
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                pageSpacing = tileGap
-                            ) { page ->
-                                if (page == 0) {
-                                    // Page 0: Dynamic Navigation + Now Playing
+                            } else {
+                                // Standard 2x2 Bento Box Grid on Medium & Expanded tablet displays
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(tileGap)
+                                ) {
+                                    // Row 1: Speedometer | Weather & Clock
                                     Row(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(tileGap)
+                                    ) {
+                                        SpeedometerTile(
+                                            status = status,
+                                            speedUnit = settings.speedUnit,
+                                            showGpsSpeed = settings.showGpsSpeed,
+                                            onResetTrip = onResetTrip,
+                                            isCompact = false,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        )
+                                        WeatherDateTile(
+                                            status = status,
+                                            isCompact = false,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        )
+                                    }
+
+                                    // Row 2: Dynamic Navigation Tile | Symmetrical Now Playing Tile
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f),
                                         horizontalArrangement = Arrangement.spacedBy(tileGap)
                                     ) {
                                         NavigationCard(
@@ -279,7 +426,7 @@ fun DashboardScreen(
                                             onSearchClick = onSearchClick,
                                             onSelectNavAppClick = { activePicker = PickerType.PREFERRED_NAV },
                                             homeAddress = settings.homeAddress,
-                                            isCompact = isCompactHeight,
+                                            isCompact = false,
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight()
@@ -293,31 +440,7 @@ fun DashboardScreen(
                                             onGrantPermissionClick = onGrantNotificationPermissionClick,
                                             onSelectMusicAppClick = { activePicker = PickerType.PREFERRED_MUSIC },
                                             onSeekTo = onSeekToClick,
-                                            isCompact = isCompactHeight,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                        )
-                                    }
-                                } else {
-                                    // Page 1: Speedometer + Weather & Clock
-                                    Row(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalArrangement = Arrangement.spacedBy(tileGap)
-                                    ) {
-                                        SpeedometerTile(
-                                            status = status,
-                                            speedUnit = settings.speedUnit,
-                                            showGpsSpeed = settings.showGpsSpeed,
-                                            onResetTrip = onResetTrip,
-                                            isCompact = isCompactHeight,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                        )
-                                        WeatherDateTile(
-                                            status = status,
-                                            isCompact = isCompactHeight,
+                                            isCompact = false,
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight()
@@ -325,160 +448,101 @@ fun DashboardScreen(
                                     }
                                 }
                             }
-                        } else {
-                            // Standard 2x2 Bento Box Grid on Tablet displays
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(tileGap)
-                            ) {
-                                // Row 1: Speedometer | Weather & Clock
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(tileGap)
-                                ) {
-                                    SpeedometerTile(
-                                        status = status,
-                                        speedUnit = settings.speedUnit,
-                                        showGpsSpeed = settings.showGpsSpeed,
-                                        onResetTrip = onResetTrip,
-                                        isCompact = isCompactHeight,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                    )
-                                    WeatherDateTile(
-                                        status = status,
-                                        isCompact = isCompactHeight,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                    )
-                                }
 
-                                // Row 2: Dynamic Navigation Tile | Symmetrical Now Playing Tile
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(tileGap)
-                                ) {
-                                    NavigationCard(
-                                        guidance = status.navigation,
-                                        onOpenActiveNavigationClick = onOpenActiveNavigationClick,
-                                        onGoHomeClick = onGoHomeClick,
-                                        onSearchClick = onSearchClick,
-                                        onSelectNavAppClick = { activePicker = PickerType.PREFERRED_NAV },
-                                        homeAddress = settings.homeAddress,
-                                        isCompact = isCompactHeight,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                    )
-                                    MediaCard(
-                                        playbackState = playbackState,
-                                        onPlayPauseClick = onPlayPauseClick,
-                                        onSkipNextClick = onSkipNextClick,
-                                        onSkipPreviousClick = onSkipPreviousClick,
-                                        onOpenMusicAppClick = onOpenMusicAppClick,
-                                        onGrantPermissionClick = onGrantNotificationPermissionClick,
-                                        onSelectMusicAppClick = { activePicker = PickerType.PREFERRED_MUSIC },
-                                        onSeekTo = onSeekToClick,
-                                        isCompact = isCompactHeight,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                    )
-                                }
-                            }
-                        }
-
-                        // 3. Bottom Bento Tile: Favorites Dock spanning full 2-column width
-                        FavouritesDock(
-                            favourites = favouriteApps,
-                            onAppClick = onAppClick,
-                            onAddSlotClick = { slot ->
-                                selectedSlotIndex = slot
-                                activePicker = PickerType.FAVOURITE_SLOT
-                            },
-                            onEditFavouritesClick = onEditFavouritesClick,
-                            onAllAppsClick = onAllAppsClick,
-                            hapticFeedbackEnabled = settings.hapticFeedbackEnabled,
-                            isCompact = isCompactHeight,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
-                // Control Column: Top = Vehicle Emblem (Tablet only), Bottom = Control Panel Pane (filling full column on compact)
-                @Composable
-                fun DashboardControlColumn(modifier: Modifier = Modifier) {
-                    Column(
-                        modifier = modifier.fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 0.dp else tileGap)
-                    ) {
-                        if (!isCompactHeight) {
-                            // 1. Top Bento Tile: Vehicle Brand Emblem (tablet only, matching GreetingsCard height)
-                            VehicleEmblemCard(
-                                brand = settings.vehicleBrand,
-                                customLogoUri = settings.customLogoUri,
-                                onSettingsClick = onSettingsClick,
-                                isCompact = false,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(headerHeight)
+                            // 3. Bottom Bento Tile: Slimmer Favourites Dock spanning full 2-column width
+                            FavouritesDock(
+                                favourites = favouriteApps,
+                                onAppClick = onAppClick,
+                                onAddSlotClick = { slot ->
+                                    selectedSlotIndex = slot
+                                    activePicker = PickerType.FAVOURITE_SLOT
+                                },
+                                onEditFavouritesClick = onEditFavouritesClick,
+                                onAllAppsClick = onAllAppsClick,
+                                hapticFeedbackEnabled = settings.hapticFeedbackEnabled,
+                                isCompact = isCompact,
+                                isMedium = isMedium,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
-
-                        // 2. Control Panel Pane (filling entire column on compact, or remaining vertical space on tablet)
-                        LeftControlPanel(
-                            status = status,
-                            settings = settings,
-                            onWifiClick = onWifiClick,
-                            onBluetoothClick = onBluetoothClick,
-                            onHotspotClick = onHotspotClick,
-                            onMobileDataClick = onMobileDataClick,
-                            onBrightnessChange = onBrightnessChange,
-                            onToggleAutoBrightness = onToggleAutoBrightness,
-                            onVolumeChange = onVolumeChange,
-                            onToggleMute = onToggleMute,
-                            onThemeModeSelect = onThemeModeSelect,
-                            onSettingsClick = onSettingsClick,
-                            onQuickActionClick = onQuickActionClick,
-                            isRightAligned = isControlPanelOnRight,
-                            isCompact = isCompactHeight,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
                     }
-                }
 
-                // Main Landscape Row - Dynamically switches between Left (LHD) and Right (RHD)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(
-                            start = sidePadding,
-                            end = sidePadding,
-                            bottom = bottomPadding,
-                            top = 4.dp
-                        ),
-                    horizontalArrangement = Arrangement.spacedBy(tileGap)
-                ) {
-                    val wideWeight = if (isCompactHeight) 0.68f else 0.70f
-                    val controlWeight = if (isCompactHeight) 0.32f else 0.30f
+                    // Control Column: Top = Vehicle Emblem (Tablet only), Bottom = Control Panel Pane
+                    @Composable
+                    fun DashboardControlColumn(modifier: Modifier = Modifier) {
+                        Column(
+                            modifier = modifier.fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(if (isCompact) 0.dp else tileGap)
+                        ) {
+                            if (!isCompact) {
+                                VehicleEmblemCard(
+                                    brand = settings.vehicleBrand,
+                                    customLogoUri = settings.customLogoUri,
+                                    onSettingsClick = onSettingsClick,
+                                    isCompact = false,
+                                    isMedium = isMedium,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(headerHeight)
+                                )
+                            }
 
-                    if (isControlPanelOnRight) {
-                        DashboardWideColumn(modifier = Modifier.weight(wideWeight))
-                        DashboardControlColumn(modifier = Modifier.weight(controlWeight))
-                    } else {
-                        DashboardControlColumn(modifier = Modifier.weight(controlWeight))
-                        DashboardWideColumn(modifier = Modifier.weight(wideWeight))
+                            val quickActionAppName = remember(installedApps, settings.quickActionPackage) {
+                                installedApps.find { it.packageName == settings.quickActionPackage }?.label ?: ""
+                            }
+
+                            LeftControlPanel(
+                                status = status,
+                                settings = settings,
+                                quickActionAppName = quickActionAppName,
+                                onWifiClick = onWifiClick,
+                                onBluetoothClick = onBluetoothClick,
+                                onHotspotClick = onHotspotClick,
+                                onMobileDataClick = onMobileDataClick,
+                                onBrightnessChange = onBrightnessChange,
+                                onToggleAutoBrightness = onToggleAutoBrightness,
+                                onVolumeChange = onVolumeChange,
+                                onToggleMute = onToggleMute,
+                                onThemeModeSelect = onThemeModeSelect,
+                                onSettingsClick = onSettingsClick,
+                                onQuickActionClick = handleQuickAction,
+                                isRightAligned = isControlPanelOnRight,
+                                isCompact = isCompact,
+                                isMedium = isMedium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+                        }
+                    }
+
+                    // Main Landscape Row - Dynamically switches between Left (LHD) and Right (RHD)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(
+                                start = sidePadding,
+                                end = sidePadding,
+                                bottom = bottomPadding,
+                                top = if (isMedium) 2.dp else 4.dp
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(tileGap)
+                    ) {
+                        val wideWeight = when {
+                            isCompact -> 0.68f
+                            isMedium -> 0.68f
+                            else -> 0.70f
+                        }
+                        val controlWeight = 1f - wideWeight
+
+                        if (isControlPanelOnRight) {
+                            DashboardWideColumn(modifier = Modifier.weight(wideWeight))
+                            DashboardControlColumn(modifier = Modifier.weight(controlWeight))
+                        } else {
+                            DashboardControlColumn(modifier = Modifier.weight(controlWeight))
+                            DashboardWideColumn(modifier = Modifier.weight(wideWeight))
+                        }
                     }
                 }
             }

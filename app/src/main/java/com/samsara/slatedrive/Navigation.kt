@@ -51,12 +51,20 @@ fun RoadlineApp(
     val isDark = when (settings.themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
-        ThemeMode.AMOLED -> true
         ThemeMode.AUTO -> isSystemInDarkTheme()
+    }
+
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val activity = view.context as? android.app.Activity ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(activity.window, view).apply {
+            isAppearanceLightNavigationBars = !isDark
+        }
     }
 
     RoadlineTheme(
         themeMode = settings.themeMode,
+        useAmoledDark = settings.useAmoledDark,
         accentColor = settings.accentColor
     ) {
         val backStack = rememberNavBackStack(DashboardDestination)
@@ -105,6 +113,7 @@ fun RoadlineApp(
                         onSettingsClick = { backStack.add(SettingsDestination()) },
                         onEditFavouritesClick = { backStack.add(SettingsDestination("APPLICATIONS")) },
                         onQuickActionClick = { viewModel.executeQuickAction() },
+                        onStartAudioRecording = { viewModel.startAudioRecordingIfPermitted() },
                         onOpenActiveNavigationClick = { viewModel.launchActiveNavigation() },
                         onGoHomeClick = { viewModel.launchNavigationHome() },
                         onSearchClick = { viewModel.launchNavigation("") },
@@ -164,6 +173,7 @@ fun RoadlineApp(
                         onSetUserName = { viewModel.setUserName(it) },
                         onSetVehicleBrand = { viewModel.setVehicleBrand(it) },
                         onSetThemeMode = { viewModel.setThemeMode(it) },
+                        onSetUseAmoledDark = { viewModel.setUseAmoledDark(it) },
                         onSetAccentColor = { viewModel.setAccentColor(it) },
                         onSetBrightnessMode = { viewModel.setBrightnessMode(it) },
                         onSetManualBrightness = { viewModel.setManualBrightness(it) },
@@ -192,7 +202,13 @@ fun RoadlineApp(
                         onSetQuickActionType = { viewModel.setQuickActionType(it) },
                         onSetQuickActionLabel = { viewModel.setQuickActionLabel(it) },
                         onSetQuickActionPackage = { viewModel.setQuickActionPackage(it) },
+                        onSetQuickActionActivityName = { viewModel.setQuickActionActivityName(it) },
                         onSetQuickActionIcon = { viewModel.setQuickActionIcon(it) },
+                        onGetExportedActivities = { viewModel.getExportedActivities(it) },
+                        onSetShowWifiTile = { viewModel.setShowWifiTile(it) },
+                        onSetShowBluetoothTile = { viewModel.setShowBluetoothTile(it) },
+                        onSetShowHotspotTile = { viewModel.setShowHotspotTile(it) },
+                        onSetShowMobileDataTile = { viewModel.setShowMobileDataTile(it) },
                         onSetIgnitionAutomationEnabled = { viewModel.setIgnitionAutomationEnabled(it) },
                         onSetSdvcEnabled = { viewModel.setSdvcEnabled(it) },
                         onSetSdvcLevel = { viewModel.setSdvcLevel(it) },
