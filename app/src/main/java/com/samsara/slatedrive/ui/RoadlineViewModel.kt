@@ -13,6 +13,7 @@ import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.AppInfo
 import com.samsara.slatedrive.data.model.BrightnessMode
 import com.samsara.slatedrive.data.model.ControlPanelPosition
+import com.samsara.slatedrive.data.model.DashboardSecondaryTileMode
 import com.samsara.slatedrive.data.model.MediaPlaybackState
 import com.samsara.slatedrive.data.model.NavigationGuidance
 import com.samsara.slatedrive.data.model.QuickActionIcon
@@ -33,6 +34,7 @@ import com.samsara.slatedrive.system.MediaSessionHelper
 import com.samsara.slatedrive.system.NavigationGuidanceHelper
 import com.samsara.slatedrive.system.QuickAudioRecorder
 import com.samsara.slatedrive.system.RecordingResult
+import com.samsara.slatedrive.system.SunScheduleHelper
 import com.samsara.slatedrive.system.SystemStatusMonitor
 import com.samsara.slatedrive.system.WeatherManager
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,12 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
 
     private val _isSettingsLoaded = MutableStateFlow(false)
     val isSettingsLoaded: StateFlow<Boolean> = _isSettingsLoaded.asStateFlow()
+
+    private val _isSunNightTime = MutableStateFlow(SunScheduleHelper.isNightTime(null, null))
+    val isSunNightTime: StateFlow<Boolean> = _isSunNightTime.asStateFlow()
+
+    private var hasHandledAutoLaunch = false
+    private var autoLaunchJob: kotlinx.coroutines.Job? = null
 
     private var isSdvcBoosted = false
     private var preSdvcVolume = 70
@@ -164,10 +172,19 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         navigationGuidanceHelper.start()
         weatherManager.start()
 
-        // Forward GPS location updates to weather manager
+        // Forward GPS location updates to weather manager & sunrise/sunset theme calculation
         viewModelScope.launch {
             gpsSpeedManager.lastLocation.collect { loc ->
                 weatherManager.onLocationUpdated(loc)
+                _isSunNightTime.value = SunScheduleHelper.isNightTime(loc?.latitude, loc?.longitude)
+            }
+        }
+
+        // Re-evaluate sunrise/sunset schedule whenever the displayed clock minute updates
+        viewModelScope.launch {
+            systemStatusMonitor.systemStatus.collect {
+                val loc = gpsSpeedManager.lastLocation.value
+                _isSunNightTime.value = SunScheduleHelper.isNightTime(loc?.latitude, loc?.longitude)
             }
         }
 
@@ -497,6 +514,70 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
 
     fun setShowMobileDataTile(show: Boolean) = viewModelScope.launch {
         preferencesRepository.setShowMobileDataTile(show)
+    }
+
+    fun setShowBatteryInStatusBar(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowBatteryInStatusBar(show)
+    }
+
+    fun setShowTopStatusBar(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowTopStatusBar(show)
+    }
+
+    fun setAutoThemeUseSunSchedule(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setAutoThemeUseSunSchedule(enabled)
+    }
+
+    fun setSpeedometerMaxScale(scale: Int) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerMaxScale(scale)
+    }
+
+    fun setSpeedWarningEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSpeedWarningEnabled(enabled)
+    }
+
+    fun setSpeedWarningLimit(limit: Int) = viewModelScope.launch {
+        preferencesRepository.setSpeedWarningLimit(limit)
+    }
+
+    fun setAutoLaunchPackage(pkg: String) = viewModelScope.launch {
+        preferencesRepository.setAutoLaunchPackage(pkg)
+    }
+
+    fun setAutoLaunchDelaySeconds(seconds: Int) = viewModelScope.launch {
+        preferencesRepository.setAutoLaunchDelaySeconds(seconds)
+    }
+
+    fun setDashboardSecondaryTileMode(mode: DashboardSecondaryTileMode) = viewModelScope.launch {
+        preferencesRepository.setDashboardSecondaryTileMode(mode)
+    }
+
+    fun maybeTriggerAutoLaunch() {
+        if (hasHandledAutoLaunch) return
+        val current = settings.value
+        val pkg = current.autoLaunchPackage.trim()
+        if (pkg.isBlank() || pkg == getApplication<Application>().packageName) {
+            hasHandledAutoLaunch = true
+            return
+        }
+        hasHandledAutoLaunch = true
+        val delaySec = current.autoLaunchDelaySeconds.coerceIn(3, 15)
+        val appLabel = installedApps.value.find { it.packageName == pkg }?.label ?: pkg
+        android.widget.Toast.makeText(
+            getApplication(),
+            "Auto-launching $appLabel in ${delaySec}s…",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+        autoLaunchJob?.cancel()
+        autoLaunchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(delaySec * 1000L)
+            launchApp(pkg)
+        }
+    }
+
+    fun cancelAutoLaunch() {
+        autoLaunchJob?.cancel()
+        autoLaunchJob = null
     }
 
     fun getExportedActivities(packageName: String): List<String> {

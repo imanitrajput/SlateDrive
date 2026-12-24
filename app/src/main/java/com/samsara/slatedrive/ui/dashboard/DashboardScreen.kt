@@ -220,14 +220,17 @@ fun DashboardScreen(
                 val isMedium = !isCompact && (usableHeight < 650.dp || usableWidth < 1080.dp)
 
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Top Status Bar
-                    TopStatusBar(
-                        status = status,
-                        showGpsSpeed = settings.showGpsSpeed,
-                        speedUnit = settings.speedUnit,
-                        isMedium = isMedium,
-                        isCompact = isCompact
-                    )
+                    // Top Status Bar (optional — can be hidden completely for extra hero room)
+                    if (settings.showTopStatusBar) {
+                        TopStatusBar(
+                            status = status,
+                            showGpsSpeed = settings.showGpsSpeed,
+                            speedUnit = settings.speedUnit,
+                            showBattery = settings.showBatteryInStatusBar,
+                            isMedium = isMedium,
+                            isCompact = isCompact
+                        )
+                    }
 
                     // ── Full-Screen Bento Box Grid Blueprint ─────────────────────────
                     val isControlPanelOnRight = settings.controlPanelPosition == ControlPanelPosition.RIGHT
@@ -362,6 +365,9 @@ fun DashboardScreen(
                                                 status = status,
                                                 speedUnit = settings.speedUnit,
                                                 showGpsSpeed = settings.showGpsSpeed,
+                                                maxScale = settings.speedometerMaxScale,
+                                                speedWarningEnabled = settings.speedWarningEnabled,
+                                                speedWarningLimit = settings.speedWarningLimit,
                                                 onResetTrip = onResetTrip,
                                                 isCompact = true,
                                                 modifier = Modifier
@@ -370,6 +376,9 @@ fun DashboardScreen(
                                             )
                                             WeatherDateTile(
                                                 status = status,
+                                                secondaryTileMode = settings.dashboardSecondaryTileMode,
+                                                speedUnit = settings.speedUnit,
+                                                onResetTrip = onResetTrip,
                                                 isCompact = true,
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -397,6 +406,9 @@ fun DashboardScreen(
                                             status = status,
                                             speedUnit = settings.speedUnit,
                                             showGpsSpeed = settings.showGpsSpeed,
+                                            maxScale = settings.speedometerMaxScale,
+                                            speedWarningEnabled = settings.speedWarningEnabled,
+                                            speedWarningLimit = settings.speedWarningLimit,
                                             onResetTrip = onResetTrip,
                                             isCompact = false,
                                             modifier = Modifier
@@ -405,6 +417,9 @@ fun DashboardScreen(
                                         )
                                         WeatherDateTile(
                                             status = status,
+                                            secondaryTileMode = settings.dashboardSecondaryTileMode,
+                                            speedUnit = settings.speedUnit,
+                                            onResetTrip = onResetTrip,
                                             isCompact = false,
                                             modifier = Modifier
                                                 .weight(1f)
@@ -456,6 +471,10 @@ fun DashboardScreen(
                                 onAddSlotClick = { slot ->
                                     selectedSlotIndex = slot
                                     activePicker = PickerType.FAVOURITE_SLOT
+                                },
+                                onRemoveSlotClick = { slot ->
+                                    onRemoveFavouriteSlot(slot)
+                                    scope.launch { snackbarHostState.showSnackbar("Removed from favourites") }
                                 },
                                 onEditFavouritesClick = onEditFavouritesClick,
                                 onAllAppsClick = onAllAppsClick,
@@ -525,7 +544,7 @@ fun DashboardScreen(
                                 start = sidePadding,
                                 end = sidePadding,
                                 bottom = bottomPadding,
-                                top = if (isMedium) 2.dp else 4.dp
+                                top = if (!settings.showTopStatusBar) sidePadding else if (isMedium) 2.dp else 4.dp
                             ),
                         horizontalArrangement = Arrangement.spacedBy(tileGap)
                     ) {

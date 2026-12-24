@@ -34,6 +34,7 @@ fun RoadlineApp(
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
     val isSettingsLoaded by viewModel.isSettingsLoaded.collectAsState()
+    val isSunNightTime by viewModel.isSunNightTime.collectAsState()
     val systemStatus by viewModel.systemStatus.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val favouriteApps by viewModel.favouriteApps.collectAsState()
@@ -48,10 +49,17 @@ fun RoadlineApp(
         onUpdateKeepScreenOn(settings.keepScreenOn)
     }
 
+    val autoDarkOverride = if (settings.autoThemeUseSunSchedule) isSunNightTime else null
     val isDark = when (settings.themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
-        ThemeMode.AUTO -> isSystemInDarkTheme()
+        ThemeMode.AUTO -> autoDarkOverride ?: isSystemInDarkTheme()
+    }
+
+    androidx.compose.runtime.LaunchedEffect(isSettingsLoaded) {
+        if (isSettingsLoaded) {
+            viewModel.maybeTriggerAutoLaunch()
+        }
     }
 
     val view = androidx.compose.ui.platform.LocalView.current
@@ -65,6 +73,7 @@ fun RoadlineApp(
     RoadlineTheme(
         themeMode = settings.themeMode,
         useAmoledDark = settings.useAmoledDark,
+        autoDarkOverride = autoDarkOverride,
         accentColor = settings.accentColor
     ) {
         val backStack = rememberNavBackStack(DashboardDestination)
@@ -110,7 +119,10 @@ fun RoadlineApp(
                         onVolumeChange = { v: Int -> viewModel.setMediaVolume(v) },
                         onToggleMute = { viewModel.toggleMute() },
                         onThemeModeSelect = { tm: ThemeMode -> viewModel.setThemeMode(tm) },
-                        onSettingsClick = { backStack.add(SettingsDestination()) },
+                        onSettingsClick = {
+                            viewModel.cancelAutoLaunch()
+                            backStack.add(SettingsDestination())
+                        },
                         onEditFavouritesClick = { backStack.add(SettingsDestination("APPLICATIONS")) },
                         onQuickActionClick = { viewModel.executeQuickAction() },
                         onStartAudioRecording = { viewModel.startAudioRecordingIfPermitted() },
@@ -209,6 +221,15 @@ fun RoadlineApp(
                         onSetShowBluetoothTile = { viewModel.setShowBluetoothTile(it) },
                         onSetShowHotspotTile = { viewModel.setShowHotspotTile(it) },
                         onSetShowMobileDataTile = { viewModel.setShowMobileDataTile(it) },
+                        onSetShowBatteryInStatusBar = { viewModel.setShowBatteryInStatusBar(it) },
+                        onSetShowTopStatusBar = { viewModel.setShowTopStatusBar(it) },
+                        onSetAutoThemeUseSunSchedule = { viewModel.setAutoThemeUseSunSchedule(it) },
+                        onSetSpeedometerMaxScale = { viewModel.setSpeedometerMaxScale(it) },
+                        onSetSpeedWarningEnabled = { viewModel.setSpeedWarningEnabled(it) },
+                        onSetSpeedWarningLimit = { viewModel.setSpeedWarningLimit(it) },
+                        onSetAutoLaunchPackage = { viewModel.setAutoLaunchPackage(it) },
+                        onSetAutoLaunchDelaySeconds = { viewModel.setAutoLaunchDelaySeconds(it) },
+                        onSetDashboardSecondaryTileMode = { viewModel.setDashboardSecondaryTileMode(it) },
                         onSetIgnitionAutomationEnabled = { viewModel.setIgnitionAutomationEnabled(it) },
                         onSetSdvcEnabled = { viewModel.setSdvcEnabled(it) },
                         onSetSdvcLevel = { viewModel.setSdvcLevel(it) },

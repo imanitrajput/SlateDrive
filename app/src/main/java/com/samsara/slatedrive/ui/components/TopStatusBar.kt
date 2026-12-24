@@ -31,6 +31,7 @@ fun TopStatusBar(
     status: SystemStatus,
     showGpsSpeed: Boolean = false,
     speedUnit: SpeedUnit = SpeedUnit.KM_H,
+    showBattery: Boolean = true,
     isCompact: Boolean = false,
     isMedium: Boolean = false,
     modifier: Modifier = Modifier
@@ -76,23 +77,25 @@ fun TopStatusBar(
                 modifier = Modifier.size(iconSize)
             )
 
-            // Battery
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (status.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                    contentDescription = if (status.isCharging) "Charging at ${status.batteryPercent}%" else "Battery ${status.batteryPercent}%",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(iconSize)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "${status.batteryPercent}%",
-                    style = (if (isCompact || isMedium) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall)
-                        .copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            // Battery (optional — can be hidden on hardwired head units)
+            if (showBattery) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (status.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
+                        contentDescription = if (status.isCharging) "Charging at ${status.batteryPercent}%" else "Battery ${status.batteryPercent}%",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(iconSize)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${status.batteryPercent}%",
+                        style = (if (isCompact || isMedium) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall)
+                            .copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }

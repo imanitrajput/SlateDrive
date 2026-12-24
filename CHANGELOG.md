@@ -2,6 +2,20 @@
 
 All notable changes and releases for the SlateDrive vehicle launcher.
 
+## [1.3.0] - 2026-12-24
+
+### Added
+* **Sunrise / Sunset Auto Theme Fallback**: Added an offline astronomical sunrise/sunset calculation option under **Settings → Personalisation** so **Auto** theme switches reliably on head units without ambient light sensors or system dark-mode schedules (falls back to 07:00–19:00 without GPS).
+* **Status Bar & Battery Visibility Toggles**: Added **Show Top Status Bar** and **Show Battery Indicator** switches under **Settings → Display & Sound** for hardwired head units and extra vertical dashboard space.
+* **Custom Speedometer Scale & Overspeed Alert**: Added selectable analog dial max scales (`160` / `200` / `240`) and an optional **Overspeed Warning** threshold that highlights the digital speed, unit, arc, and needle in red when exceeded.
+* **Long-Press Dock Actions**: Long-press any icon in the Favourites dock to **Launch**, **Replace App**, open **App Info**, or **Remove from Dock** without opening Settings.
+* **Auto-Launch App on Startup**: Optionally launch a chosen app (e.g. navigation or music) once per cold startup after a `3s`, `5s`, or `10s` delay.
+* **Secondary Dashboard Tile Modes**: Switch the Weather & Clock tile between **Weather & Clock**, **Trip & Clock** (live trip distance, duration, avg & max speed with tap-to-reset), or **Clock Only**.
+* **Obtainium & Auto-Update Guide**: Added installation and Obtainium regex filter instructions in `README.md`.
+
+### Improved
+* **Head Unit / IVI Installation Compatibility**: Marked optional hardware `<uses-feature>` entries (`microphone`, `bluetooth`, `location`, `location.gps`, `wifi`, `screen.landscape`) as `required="false"` and enabled **v1 + v2 + v3** APK signing schemes on release builds.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
@@ -18,7 +32,7 @@ All notable changes and releases for the SlateDrive vehicle launcher.
 
 ### Fixed
 * **System Navigation Bar Overlap**: Applied `WindowInsets.safeDrawing` (horizontal + bottom) across Dashboard, Settings, and App Drawer so 3-button navigation bars and cutouts never overlap controls or Favourites labels.
-* Fixed text/slider clipping on mid-size tablets (e.g. Xiaomi Pad 8.7"), eliminated `AMOLED` wrapping in the theme switcher, fixed `Auto` brightness chip pill padding, and removed the duplicate degree symbol (`24° °C` → `24°C`) in the weather tile.
+* Fixed text/slider clipping on mid-size tablets (e.g. 8–9" displays), eliminated `AMOLED` wrapping in the theme switcher, fixed `Auto` brightness chip pill padding, and removed the duplicate degree symbol (`24° °C` → `24°C`) in the weather tile.
 * Automatically migrates legacy saved `AMOLED` theme and `TOGGLE_MUTE` quick action preferences.
 
 ## [1.1.0] - 2026-12-21 - First Public Release (MIT License)

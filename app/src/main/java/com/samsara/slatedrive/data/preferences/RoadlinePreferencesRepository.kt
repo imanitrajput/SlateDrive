@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.BrightnessMode
 import com.samsara.slatedrive.data.model.ControlPanelPosition
+import com.samsara.slatedrive.data.model.DashboardSecondaryTileMode
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
 import com.samsara.slatedrive.data.model.SpeedUnit
@@ -62,6 +63,15 @@ data class RoadlineSettings(
     val showBluetoothTile: Boolean = true,
     val showHotspotTile: Boolean = true,
     val showMobileDataTile: Boolean = true,
+    val showBatteryInStatusBar: Boolean = true,
+    val showTopStatusBar: Boolean = true,
+    val autoThemeUseSunSchedule: Boolean = false,
+    val speedometerMaxScale: Int = 240,
+    val speedWarningEnabled: Boolean = false,
+    val speedWarningLimit: Int = 100,
+    val autoLaunchPackage: String = "",
+    val autoLaunchDelaySeconds: Int = 5,
+    val dashboardSecondaryTileMode: DashboardSecondaryTileMode = DashboardSecondaryTileMode.WEATHER_CLOCK,
     val homeAddress: String = "",
     val hiddenPackages: List<String> = emptyList(),
     val controlPanelPosition: ControlPanelPosition = ControlPanelPosition.LEFT,
@@ -106,6 +116,15 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val SHOW_BLUETOOTH_TILE = booleanPreferencesKey("show_bluetooth_tile")
         val SHOW_HOTSPOT_TILE = booleanPreferencesKey("show_hotspot_tile")
         val SHOW_MOBILE_DATA_TILE = booleanPreferencesKey("show_mobile_data_tile")
+        val SHOW_BATTERY_IN_STATUS_BAR = booleanPreferencesKey("show_battery_in_status_bar")
+        val SHOW_TOP_STATUS_BAR = booleanPreferencesKey("show_top_status_bar")
+        val AUTO_THEME_USE_SUN_SCHEDULE = booleanPreferencesKey("auto_theme_use_sun_schedule")
+        val SPEEDOMETER_MAX_SCALE = intPreferencesKey("speedometer_max_scale")
+        val SPEED_WARNING_ENABLED = booleanPreferencesKey("speed_warning_enabled")
+        val SPEED_WARNING_LIMIT = intPreferencesKey("speed_warning_limit")
+        val AUTO_LAUNCH_PACKAGE = stringPreferencesKey("auto_launch_package")
+        val AUTO_LAUNCH_DELAY_SECONDS = intPreferencesKey("auto_launch_delay_seconds")
+        val DASHBOARD_SECONDARY_TILE_MODE = stringPreferencesKey("dashboard_secondary_tile_mode")
         val HOME_ADDRESS = stringPreferencesKey("home_address")
         val HIDDEN_PACKAGES = stringPreferencesKey("hidden_packages")
         val CONTROL_PANEL_POSITION = stringPreferencesKey("control_panel_position")
@@ -232,6 +251,16 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 TemperatureUnit.CELSIUS
             }
 
+            val secondaryModeName = prefs[Keys.DASHBOARD_SECONDARY_TILE_MODE]
+                ?: DashboardSecondaryTileMode.WEATHER_CLOCK.name
+            val secondaryMode = try {
+                DashboardSecondaryTileMode.valueOf(secondaryModeName)
+            } catch (e: Exception) {
+                DashboardSecondaryTileMode.WEATHER_CLOCK
+            }
+            val rawScale = prefs[Keys.SPEEDOMETER_MAX_SCALE] ?: 240
+            val maxScale = if (rawScale in listOf(160, 200, 240)) rawScale else 240
+
             RoadlineSettings(
                 userName = prefs[Keys.USER_NAME] ?: "User",
                 hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
@@ -265,6 +294,15 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 showBluetoothTile = prefs[Keys.SHOW_BLUETOOTH_TILE] ?: true,
                 showHotspotTile = prefs[Keys.SHOW_HOTSPOT_TILE] ?: true,
                 showMobileDataTile = prefs[Keys.SHOW_MOBILE_DATA_TILE] ?: true,
+                showBatteryInStatusBar = prefs[Keys.SHOW_BATTERY_IN_STATUS_BAR] ?: true,
+                showTopStatusBar = prefs[Keys.SHOW_TOP_STATUS_BAR] ?: true,
+                autoThemeUseSunSchedule = prefs[Keys.AUTO_THEME_USE_SUN_SCHEDULE] ?: false,
+                speedometerMaxScale = maxScale,
+                speedWarningEnabled = prefs[Keys.SPEED_WARNING_ENABLED] ?: false,
+                speedWarningLimit = (prefs[Keys.SPEED_WARNING_LIMIT] ?: 100).coerceIn(20, 240),
+                autoLaunchPackage = prefs[Keys.AUTO_LAUNCH_PACKAGE] ?: "",
+                autoLaunchDelaySeconds = (prefs[Keys.AUTO_LAUNCH_DELAY_SECONDS] ?: 5).coerceIn(3, 15),
+                dashboardSecondaryTileMode = secondaryMode,
                 homeAddress = prefs[Keys.HOME_ADDRESS] ?: "",
                 hiddenPackages = hidden,
                 controlPanelPosition = controlPanelPos,
@@ -408,6 +446,43 @@ class RoadlinePreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.SHOW_MOBILE_DATA_TILE] = show }
     }
 
+    suspend fun setShowBatteryInStatusBar(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_BATTERY_IN_STATUS_BAR] = show }
+    }
+
+    suspend fun setShowTopStatusBar(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_TOP_STATUS_BAR] = show }
+    }
+
+    suspend fun setAutoThemeUseSunSchedule(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_THEME_USE_SUN_SCHEDULE] = enabled }
+    }
+
+    suspend fun setSpeedometerMaxScale(scale: Int) {
+        val valid = if (scale in listOf(160, 200, 240)) scale else 240
+        context.dataStore.edit { it[Keys.SPEEDOMETER_MAX_SCALE] = valid }
+    }
+
+    suspend fun setSpeedWarningEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SPEED_WARNING_ENABLED] = enabled }
+    }
+
+    suspend fun setSpeedWarningLimit(limit: Int) {
+        context.dataStore.edit { it[Keys.SPEED_WARNING_LIMIT] = limit.coerceIn(20, 240) }
+    }
+
+    suspend fun setAutoLaunchPackage(pkg: String) {
+        context.dataStore.edit { it[Keys.AUTO_LAUNCH_PACKAGE] = pkg }
+    }
+
+    suspend fun setAutoLaunchDelaySeconds(seconds: Int) {
+        context.dataStore.edit { it[Keys.AUTO_LAUNCH_DELAY_SECONDS] = seconds.coerceIn(3, 15) }
+    }
+
+    suspend fun setDashboardSecondaryTileMode(mode: DashboardSecondaryTileMode) {
+        context.dataStore.edit { it[Keys.DASHBOARD_SECONDARY_TILE_MODE] = mode.name }
+    }
+
     suspend fun setHomeAddress(address: String) {
         context.dataStore.edit { it[Keys.HOME_ADDRESS] = address.trim() }
     }
@@ -480,6 +555,15 @@ class RoadlinePreferencesRepository(private val context: Context) {
         json.put("showBluetoothTile", settings.showBluetoothTile)
         json.put("showHotspotTile", settings.showHotspotTile)
         json.put("showMobileDataTile", settings.showMobileDataTile)
+        json.put("showBatteryInStatusBar", settings.showBatteryInStatusBar)
+        json.put("showTopStatusBar", settings.showTopStatusBar)
+        json.put("autoThemeUseSunSchedule", settings.autoThemeUseSunSchedule)
+        json.put("speedometerMaxScale", settings.speedometerMaxScale)
+        json.put("speedWarningEnabled", settings.speedWarningEnabled)
+        json.put("speedWarningLimit", settings.speedWarningLimit)
+        json.put("autoLaunchPackage", settings.autoLaunchPackage)
+        json.put("autoLaunchDelaySeconds", settings.autoLaunchDelaySeconds)
+        json.put("dashboardSecondaryTileMode", settings.dashboardSecondaryTileMode.name)
         json.put("homeAddress", settings.homeAddress)
         json.put("hiddenPackages", JSONArray(settings.hiddenPackages))
         json.put("controlPanelPosition", settings.controlPanelPosition.name)
@@ -545,6 +629,15 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 if (json.has("showBluetoothTile")) prefs[Keys.SHOW_BLUETOOTH_TILE] = json.getBoolean("showBluetoothTile")
                 if (json.has("showHotspotTile")) prefs[Keys.SHOW_HOTSPOT_TILE] = json.getBoolean("showHotspotTile")
                 if (json.has("showMobileDataTile")) prefs[Keys.SHOW_MOBILE_DATA_TILE] = json.getBoolean("showMobileDataTile")
+                if (json.has("showBatteryInStatusBar")) prefs[Keys.SHOW_BATTERY_IN_STATUS_BAR] = json.getBoolean("showBatteryInStatusBar")
+                if (json.has("showTopStatusBar")) prefs[Keys.SHOW_TOP_STATUS_BAR] = json.getBoolean("showTopStatusBar")
+                if (json.has("autoThemeUseSunSchedule")) prefs[Keys.AUTO_THEME_USE_SUN_SCHEDULE] = json.getBoolean("autoThemeUseSunSchedule")
+                if (json.has("speedometerMaxScale")) prefs[Keys.SPEEDOMETER_MAX_SCALE] = json.getInt("speedometerMaxScale")
+                if (json.has("speedWarningEnabled")) prefs[Keys.SPEED_WARNING_ENABLED] = json.getBoolean("speedWarningEnabled")
+                if (json.has("speedWarningLimit")) prefs[Keys.SPEED_WARNING_LIMIT] = json.getInt("speedWarningLimit").coerceIn(20, 240)
+                if (json.has("autoLaunchPackage")) prefs[Keys.AUTO_LAUNCH_PACKAGE] = json.getString("autoLaunchPackage")
+                if (json.has("autoLaunchDelaySeconds")) prefs[Keys.AUTO_LAUNCH_DELAY_SECONDS] = json.getInt("autoLaunchDelaySeconds").coerceIn(3, 15)
+                if (json.has("dashboardSecondaryTileMode")) prefs[Keys.DASHBOARD_SECONDARY_TILE_MODE] = json.getString("dashboardSecondaryTileMode")
                 if (json.has("homeAddress")) prefs[Keys.HOME_ADDRESS] = json.getString("homeAddress")
                 if (json.has("hiddenPackages")) {
                     val arr = json.getJSONArray("hiddenPackages")

@@ -48,6 +48,18 @@ class SlateDriveUnitTest {
         assertTrue(settings.showBluetoothTile)
         assertTrue(settings.showHotspotTile)
         assertTrue(settings.showMobileDataTile)
+        assertTrue(settings.showBatteryInStatusBar)
+        assertTrue(settings.showTopStatusBar)
+        assertFalse(settings.autoThemeUseSunSchedule)
+        assertEquals(240, settings.speedometerMaxScale)
+        assertFalse(settings.speedWarningEnabled)
+        assertEquals(100, settings.speedWarningLimit)
+        assertEquals("", settings.autoLaunchPackage)
+        assertEquals(5, settings.autoLaunchDelaySeconds)
+        assertEquals(
+            com.samsara.slatedrive.data.model.DashboardSecondaryTileMode.WEATHER_CLOCK,
+            settings.dashboardSecondaryTileMode
+        )
         assertFalse(settings.ignitionAutomationEnabled)
         assertFalse(settings.sdvcEnabled)
         assertEquals(1, settings.sdvcLevel)
@@ -409,5 +421,24 @@ class SlateDriveUnitTest {
     @Test
     fun onboardingNameTimeout_isTenSeconds() {
         assertEquals(10, com.samsara.slatedrive.ui.components.NAME_INPUT_TIMEOUT_SECONDS)
+    }
+
+    @Test
+    fun sunScheduleHelper_returnsValidDayAndNightTimes() {
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Australia/Sydney")).apply {
+            set(2026, java.util.Calendar.DECEMBER, 21, 12, 0, 0) // Summer solstice noon
+        }
+        assertFalse(com.samsara.slatedrive.system.SunScheduleHelper.isNightTime(-33.8688, 151.2093, cal))
+
+        val midnight = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Australia/Sydney")).apply {
+            set(2026, java.util.Calendar.DECEMBER, 21, 23, 30, 0)
+        }
+        assertTrue(com.samsara.slatedrive.system.SunScheduleHelper.isNightTime(-33.8688, 151.2093, midnight))
+
+        // Fallback without coordinates: 07:00-19:00
+        val fallbackDay = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 10) }
+        val fallbackNight = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 21) }
+        assertFalse(com.samsara.slatedrive.system.SunScheduleHelper.isNightTime(null, null, fallbackDay))
+        assertTrue(com.samsara.slatedrive.system.SunScheduleHelper.isNightTime(null, null, fallbackNight))
     }
 }

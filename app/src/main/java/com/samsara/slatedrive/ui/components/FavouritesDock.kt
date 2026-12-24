@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,16 +25,22 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,14 +53,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.samsara.slatedrive.data.model.AppInfo
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FavouritesDock(
     favourites: List<AppInfo?>,
     onAppClick: (String) -> Unit,
     onAddSlotClick: (Int) -> Unit,
+    onRemoveSlotClick: (Int) -> Unit = {},
     onEditFavouritesClick: () -> Unit,
     onAllAppsClick: () -> Unit,
     hapticFeedbackEnabled: Boolean = true,
@@ -60,11 +71,62 @@ fun FavouritesDock(
     isMedium: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    var longPressedSlot by remember { mutableStateOf<Pair<Int, AppInfo>?>(null) }
+
     fun performHaptic() {
         if (hapticFeedbackEnabled) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
+    }
+
+    longPressedSlot?.let { (slotIdx, app) ->
+        AlertDialog(
+            onDismissRequest = { longPressedSlot = null },
+            title = { Text(app.label) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = {
+                            longPressedSlot = null
+                            onAppClick(app.packageName)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Launch") }
+                    FilledTonalButton(
+                        onClick = {
+                            longPressedSlot = null
+                            onAddSlotClick(slotIdx)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Replace App") }
+                    OutlinedButton(
+                        onClick = {
+                            longPressedSlot = null
+                            try {
+                                val intent = android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:${app.packageName}")
+                                ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                context.startActivity(intent)
+                            } catch (_: Exception) {}
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("App Info") }
+                    OutlinedButton(
+                        onClick = {
+                            longPressedSlot = null
+                            onRemoveSlotClick(slotIdx)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Remove from Dock", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { longPressedSlot = null }) { Text("Close") }
+            }
+        )
     }
 
     val slotCount = favourites.size.coerceIn(4, 6)
@@ -98,6 +160,10 @@ fun FavouritesDock(
                             onClick = {
                                 performHaptic()
                                 onAppClick(app.packageName)
+                            },
+                            onLongClick = {
+                                performHaptic()
+                                longPressedSlot = i to app
                             },
                             isCompact = isCompact,
                             isMedium = isMedium,
@@ -270,10 +336,12 @@ private fun dockTileShape(isCompact: Boolean, isMedium: Boolean, isDense: Boolea
     else -> RoundedCornerShape(18.dp)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppTileItem(
     app: AppInfo,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     isCompact: Boolean = false,
     isMedium: Boolean = false,
     isDense: Boolean = false,
@@ -285,7 +353,10 @@ fun AppTileItem(
     Column(
         modifier = modifier
             .padding(horizontal = 2.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .semantics { contentDescription = "Launch ${app.label}" },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

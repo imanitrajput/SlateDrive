@@ -87,3 +87,9 @@ enum class ControlPanelPosition(val displayName: String, val subtitle: String) {
     RIGHT("Right (RHD)", "Optimized for Right-Hand Drive vehicles")
 }
 
+enum class DashboardSecondaryTileMode(val displayName: String, val description: String) {
+    WEATHER_CLOCK("Weather & Clock", "Shows current weather alongside the digital clock and date."),
+    TRIP_CLOCK("Trip & Clock", "Replaces weather with live trip distance, duration, avg & max speed."),
+    CLOCK_ONLY("Clock Only", "Clean, oversized digital clock and date with zero extra clutter.")
+}
+

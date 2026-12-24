@@ -3,7 +3,7 @@
 
 # SlateDrive
 
-[![Release](https://img.shields.io/badge/Release-v1.2.0-blue.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.3.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-brightgreen.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-36-orange.svg)](https://developer.android.com)
@@ -61,11 +61,20 @@
 * **Cabin Intelligence**:
   * **Speed-Dependent Volume Control (SDVC)**: Multi-stage automatic volume compensation across highway speeds.
   * **Ignition Automation**: Hardware power sensing that auto-pauses media when accessory power is switched off.
-* **Themes & Accents**: 4 theme modes (**Light**, **Dark**, **AMOLED Black**, **Auto**) and 6 cabin accent palettes (*Slate Blue, Cockpit Amber, Crimson Redline, Electric Cyan, Velocity Blue, Motorsport Green*).
-* **Adaptive Scaling**: Seamlessly adapts between large tablets (full 2×2 grid) and compact screens/phones (inline badge, shifted layout, swipeable 1-row pager, and punch-hole wrapping).
+* **Themes & Accents**: **Light**, **Auto**, and **Dark** theme modes with a global **AMOLED Black in Dark Mode** toggle (`#000000`), plus 6 cabin accent palettes (*Slate Blue, Cockpit Amber, Crimson Redline, Electric Cyan, Velocity Blue, Motorsport Green*).
+* **Adaptive Scaling**: Seamlessly adapts across large tablets, mid-size 8–9" displays, and compact landscape phones.
 * **Backup & Portability**: Export and import complete settings via `.json` file or clipboard.
 
 ---
+
+## Installation & Auto-Updates
+
+### Direct Download
+Download the latest APK from [GitHub Releases](https://github.com/imanitrajput/SlateDrive/releases/latest):
+* **`arm64-v8a`** — Recommended for most modern Android tablets & phones
+* **`armeabi-v7a`** — For older 32-bit Android head units / IVIs
+* **`universal`** — Works on any supported device if you're unsure which architecture you have
+
 
 ## Custom Vehicle Emblem
 
@@ -85,6 +94,7 @@ SlateDrive does not bundle third-party automaker logos. To display your own vehi
 | `ACCESS_FINE_LOCATION` | Real-time GPS speed, bearing, trip distance, and local weather. |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` | Live media transport controls and turn-by-turn navigation alerts. |
 | `BLUETOOTH_CONNECT` | Connected car kit / audio sink device inspection (Android 12+). |
+| `RECORD_AUDIO` | Optional; used only if you enable the 1-tap Audio Recording quick action. |
 | `QUERY_ALL_PACKAGES` | Launcher application discovery and dock shortcuts. |
 
 ---

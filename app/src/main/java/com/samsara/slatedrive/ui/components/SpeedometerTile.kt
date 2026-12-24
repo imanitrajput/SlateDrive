@@ -75,13 +75,19 @@ fun SpeedometerTile(
     status: SystemStatus,
     speedUnit: SpeedUnit = SpeedUnit.KM_H,
     showGpsSpeed: Boolean = true,
+    maxScale: Int = 240,
+    speedWarningEnabled: Boolean = false,
+    speedWarningLimit: Int = 100,
     onResetTrip: () -> Unit = {},
-    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
     modifier: Modifier = Modifier
 ) {
     val rawMps = status.gpsSpeedMps ?: 0f
     val currentSpeed = (rawMps * speedUnit.multiplier).toInt().coerceAtLeast(0)
     val hasLock = status.hasGpsLocation
+    val isOverspeed = speedWarningEnabled && hasLock && currentSpeed > speedWarningLimit
+    val speedAlertColor = Color(0xFFEF4444)
+    val resolvedMaxScale = if (maxScale in listOf(160, 200, 240)) maxScale else 240
     var showTripDialog by remember { mutableStateOf(false) }
 
     if (showTripDialog) {
@@ -229,8 +235,11 @@ fun SpeedometerTile(
                             fontSize = 44.sp,
                             letterSpacing = (-2).sp
                         ),
-                        color = if (hasLock) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                        color = when {
+                            isOverspeed -> speedAlertColor
+                            hasLock -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                        }
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
@@ -239,7 +248,7 @@ fun SpeedometerTile(
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (isOverspeed) speedAlertColor else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
@@ -358,8 +367,11 @@ fun SpeedometerTile(
                                     lineHeight = speedFont,
                                     letterSpacing = (-2).sp
                                 ),
-                                color = if (hasLock) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                color = when {
+                                    isOverspeed -> speedAlertColor
+                                    hasLock -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                },
                                 maxLines = 1
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -369,7 +381,7 @@ fun SpeedometerTile(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = unitFont
                                 ),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (isOverspeed) speedAlertColor else MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 modifier = Modifier.padding(bottom = if (isTight) 4.dp else 8.dp)
                             )
@@ -458,6 +470,8 @@ fun SpeedometerTile(
                             AnalogSpeedometerGauge(
                                 currentSpeed = currentSpeed,
                                 speedUnit = speedUnit,
+                                maxScale = resolvedMaxScale,
+                                isOverspeed = isOverspeed,
                                 isCompact = isTight,
                                 modifier = Modifier
                                     .fillMaxHeight()
@@ -480,20 +494,23 @@ fun SpeedometerTile(
 private fun AnalogSpeedometerGauge(
     currentSpeed: Int,
     speedUnit: SpeedUnit,
+    maxScale: Int = 240,
+    isOverspeed: Boolean = false,
     isCompact: Boolean,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val maxSpeed = maxScale.toFloat()
 
-    // Smooth needle animation (0 to 240)
+    // Smooth needle animation (0 to maxScale)
     val animatedSpeed by animateFloatAsState(
-        targetValue = currentSpeed.toFloat().coerceIn(0f, 240f),
+        targetValue = currentSpeed.toFloat().coerceIn(0f, maxSpeed),
         animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
         label = "SpeedNeedleAnimation"
     )
 
     // MD3 Color Tokens
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val primaryColor = if (isOverspeed) Color(0xFFEF4444) else MaterialTheme.colorScheme.primary
     val trackBackgroundColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val tickOutlineColor = MaterialTheme.colorScheme.outlineVariant
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -508,7 +525,6 @@ private fun AnalogSpeedometerGauge(
 
             val startAngle = 135f
             val totalSweepAngle = 270f
-            val maxSpeed = 240f
 
             // 1. Inactive background track arc (270 degrees)
             drawArc(
@@ -535,12 +551,11 @@ private fun AnalogSpeedometerGauge(
                 )
             }
 
-            // 3. Ticks and Numerical markings (0 to 240)
+            // 3. Ticks and Numerical markings (0 to maxScale)
             val majorTickLength = (if (isCompact) 7.dp else 10.dp).toPx()
             val minorTickLength = (if (isCompact) 4.dp else 6.dp).toPx()
 
-            // Minor ticks every 20 units
-            for (v in 0..240 step 20) {
+            for (v in 0..maxScale step 20) {
                 val isMajor = (v % 40 == 0)
                 val tickFraction = v / maxSpeed
                 val tickAngleDeg = startAngle + tickFraction * totalSweepAngle
@@ -636,7 +651,7 @@ private fun AnalogSpeedometerGauge(
                 text = speedUnit.unitSymbol.uppercase(),
                 style = (if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
                     .copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp),
-                color = MaterialTheme.colorScheme.primary
+                color = if (isOverspeed) Color(0xFFEF4444) else MaterialTheme.colorScheme.primary
             )
         }
     }

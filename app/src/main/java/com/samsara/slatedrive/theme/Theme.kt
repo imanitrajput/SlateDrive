@@ -117,6 +117,7 @@ val RoadlineLightColorScheme: ColorScheme = lightColorScheme(
 fun RoadlineTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     useAmoledDark: Boolean = false,
+    autoDarkOverride: Boolean? = null,
     accentColor: AccentColor = AccentColor.SLATE_BLUE,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
@@ -125,7 +126,7 @@ fun RoadlineTheme(
     val isDark = when (themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
-        ThemeMode.AUTO -> systemInDark
+        ThemeMode.AUTO -> autoDarkOverride ?: systemInDark
     }
 
     val context = LocalContext.current
@@ -168,6 +169,7 @@ fun RoadlineTheme(
 fun SlateDriveTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     useAmoledDark: Boolean = false,
+    autoDarkOverride: Boolean? = null,
     accentColor: AccentColor = AccentColor.SLATE_BLUE,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
@@ -175,6 +177,7 @@ fun SlateDriveTheme(
     RoadlineTheme(
         themeMode = themeMode,
         useAmoledDark = useAmoledDark,
+        autoDarkOverride = autoDarkOverride,
         accentColor = accentColor,
         dynamicColor = dynamicColor,
         content = content

@@ -109,6 +109,7 @@ import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.AppInfo
 import com.samsara.slatedrive.data.model.BrightnessMode
 import com.samsara.slatedrive.data.model.ControlPanelPosition
+import com.samsara.slatedrive.data.model.DashboardSecondaryTileMode
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
 import com.samsara.slatedrive.data.model.SpeedUnit
@@ -181,6 +182,15 @@ fun SettingsScreen(
     onSetShowBluetoothTile: (Boolean) -> Unit = {},
     onSetShowHotspotTile: (Boolean) -> Unit = {},
     onSetShowMobileDataTile: (Boolean) -> Unit = {},
+    onSetShowBatteryInStatusBar: (Boolean) -> Unit = {},
+    onSetShowTopStatusBar: (Boolean) -> Unit = {},
+    onSetAutoThemeUseSunSchedule: (Boolean) -> Unit = {},
+    onSetSpeedometerMaxScale: (Int) -> Unit = {},
+    onSetSpeedWarningEnabled: (Boolean) -> Unit = {},
+    onSetSpeedWarningLimit: (Int) -> Unit = {},
+    onSetAutoLaunchPackage: (String) -> Unit = {},
+    onSetAutoLaunchDelaySeconds: (Int) -> Unit = {},
+    onSetDashboardSecondaryTileMode: (DashboardSecondaryTileMode) -> Unit = {},
     onSetIgnitionAutomationEnabled: (Boolean) -> Unit = {},
     onSetSdvcEnabled: (Boolean) -> Unit = {},
     onSetSdvcLevel: (Int) -> Unit = {},
@@ -200,6 +210,7 @@ fun SettingsScreen(
     var isPickingNav by remember { mutableStateOf(false) }
     var isPickingMusic by remember { mutableStateOf(false) }
     var isPickingQuickActionApp by remember { mutableStateOf(false) }
+    var isPickingAutoLaunchApp by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -339,6 +350,7 @@ fun SettingsScreen(
                             onSetVehicleBrand = onSetVehicleBrand,
                             onSetThemeMode = onSetThemeMode,
                             onSetUseAmoledDark = onSetUseAmoledDark,
+                            onSetAutoThemeUseSunSchedule = onSetAutoThemeUseSunSchedule,
                             onSetAccentColor = onSetAccentColor,
                             onSetWallpaperMode = onSetWallpaperMode,
                             onUploadCustomEmblem = onUploadCustomEmblem,
@@ -382,6 +394,12 @@ fun SettingsScreen(
                             onSetSpeedUnit = onSetSpeedUnit,
                             onSetTemperatureUnit = onSetTemperatureUnit,
                             onSetUse24HourClock = onSetUse24HourClock,
+                            onSetShowBatteryInStatusBar = onSetShowBatteryInStatusBar,
+                            onSetShowTopStatusBar = onSetShowTopStatusBar,
+                            onSetSpeedometerMaxScale = onSetSpeedometerMaxScale,
+                            onSetSpeedWarningEnabled = onSetSpeedWarningEnabled,
+                            onSetSpeedWarningLimit = onSetSpeedWarningLimit,
+                            onSetDashboardSecondaryTileMode = onSetDashboardSecondaryTileMode,
                             onSetSdvcEnabled = onSetSdvcEnabled,
                             onSetSdvcLevel = onSetSdvcLevel,
                             onSetHapticFeedbackEnabled = onSetHapticFeedbackEnabled
@@ -409,6 +427,12 @@ fun SettingsScreen(
                                 isPickingQuickActionApp = true
                                 activePickerTitle = "Select Quick Action Application"
                             },
+                            onPickAutoLaunchApp = {
+                                isPickingAutoLaunchApp = true
+                                activePickerTitle = "Select Auto-Launch Application"
+                            },
+                            onSetAutoLaunchDelaySeconds = onSetAutoLaunchDelaySeconds,
+                            onClearAutoLaunchApp = { onSetAutoLaunchPackage("") },
                             onOpenDefaultLauncher = onOpenDefaultLauncherSettings
                         )
                     }
@@ -432,6 +456,7 @@ fun SettingsScreen(
             isPickingNav -> settings.preferredNavPackage
             isPickingMusic -> settings.preferredMusicPackage
             isPickingQuickActionApp -> settings.quickActionPackage
+            isPickingAutoLaunchApp -> settings.autoLaunchPackage
             else -> ""
         }
 
@@ -450,12 +475,15 @@ fun SettingsScreen(
                 } else if (isPickingQuickActionApp) {
                     onSetQuickActionPackage(app.packageName)
                     onSetQuickActionActivityName("")
+                } else if (isPickingAutoLaunchApp) {
+                    onSetAutoLaunchPackage(app.packageName)
                 }
                 activePickerTitle = null
                 activePickerSlot = null
                 isPickingNav = false
                 isPickingMusic = false
                 isPickingQuickActionApp = false
+                isPickingAutoLaunchApp = false
             },
             onClear = {
                 if (activePickerSlot != null) {
@@ -466,12 +494,15 @@ fun SettingsScreen(
                     onSetPreferredMusicApp("")
                 } else if (isPickingQuickActionApp) {
                     onSetQuickActionPackage("")
+                } else if (isPickingAutoLaunchApp) {
+                    onSetAutoLaunchPackage("")
                 }
                 activePickerTitle = null
                 activePickerSlot = null
                 isPickingNav = false
                 isPickingMusic = false
                 isPickingQuickActionApp = false
+                isPickingAutoLaunchApp = false
             },
             onDismiss = {
                 activePickerTitle = null
@@ -479,6 +510,7 @@ fun SettingsScreen(
                 isPickingNav = false
                 isPickingMusic = false
                 isPickingQuickActionApp = false
+                isPickingAutoLaunchApp = false
             }
         )
     }
@@ -493,6 +525,7 @@ private fun PersonalisationSettingsPane(
     onSetVehicleBrand: (VehicleBrand) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetUseAmoledDark: (Boolean) -> Unit,
+    onSetAutoThemeUseSunSchedule: (Boolean) -> Unit,
     onSetAccentColor: (AccentColor) -> Unit,
     onSetWallpaperMode: (WallpaperMode) -> Unit,
     onUploadCustomEmblem: (Uri) -> Unit,
@@ -692,6 +725,30 @@ private fun PersonalisationSettingsPane(
                     Switch(
                         checked = settings.useAmoledDark,
                         onCheckedChange = onSetUseAmoledDark
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Sunrise / Sunset Auto Schedule",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Switch Auto theme using offline GPS sunrise/sunset (07:00–19:00 fallback) instead of system night mode",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.autoThemeUseSunSchedule,
+                        onCheckedChange = onSetAutoThemeUseSunSchedule
                     )
                 }
             }
@@ -1173,6 +1230,12 @@ private fun DisplaySoundSettingsPane(
     onSetSpeedUnit: (SpeedUnit) -> Unit,
     onSetTemperatureUnit: (TemperatureUnit) -> Unit,
     onSetUse24HourClock: (Boolean) -> Unit = {},
+    onSetShowBatteryInStatusBar: (Boolean) -> Unit = {},
+    onSetShowTopStatusBar: (Boolean) -> Unit = {},
+    onSetSpeedometerMaxScale: (Int) -> Unit = {},
+    onSetSpeedWarningEnabled: (Boolean) -> Unit = {},
+    onSetSpeedWarningLimit: (Int) -> Unit = {},
+    onSetDashboardSecondaryTileMode: (DashboardSecondaryTileMode) -> Unit = {},
     onSetSdvcEnabled: (Boolean) -> Unit,
     onSetSdvcLevel: (Int) -> Unit,
     onSetHapticFeedbackEnabled: (Boolean) -> Unit
@@ -1268,6 +1331,75 @@ private fun DisplaySoundSettingsPane(
                                 } else null,
                                 shape = RoundedCornerShape(12.dp)
                             )
+                        }
+                    }
+
+                    Text(
+                        text = "Analog Dial Max Scale",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf(160, 200, 240).forEach { scale ->
+                            FilterChip(
+                                selected = settings.speedometerMaxScale == scale,
+                                onClick = { onSetSpeedometerMaxScale(scale) },
+                                label = { Text("$scale ${settings.speedUnit.unitSymbol}") },
+                                leadingIcon = if (settings.speedometerMaxScale == scale) {
+                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = "Overspeed Warning Highlight",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Highlights speed, arc, and needle in red above your chosen limit",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.speedWarningEnabled,
+                            onCheckedChange = onSetSpeedWarningEnabled
+                        )
+                    }
+
+                    if (settings.speedWarningEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Limit: ${settings.speedWarningLimit} ${settings.speedUnit.unitSymbol}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onSetSpeedWarningLimit((settings.speedWarningLimit - 5).coerceAtLeast(20)) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) { Text("−5") }
+                                OutlinedButton(
+                                    onClick = { onSetSpeedWarningLimit((settings.speedWarningLimit + 5).coerceAtMost(240)) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) { Text("+5") }
+                            }
                         }
                     }
                 }
@@ -1430,6 +1562,91 @@ private fun DisplaySoundSettingsPane(
             }
         }
 
+        // 4b. Status Bar & Secondary Tile Options
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Show Top Status Bar",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Hide to reclaim extra vertical room for dashboard tiles",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.showTopStatusBar,
+                        onCheckedChange = onSetShowTopStatusBar
+                    )
+                }
+
+                if (settings.showTopStatusBar) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = "Show Battery Indicator",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Display battery icon and percentage (turn off for hardwired head units)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showBatteryInStatusBar,
+                            onCheckedChange = onSetShowBatteryInStatusBar
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Secondary Info Tile Mode",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = settings.dashboardSecondaryTileMode.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DashboardSecondaryTileMode.values().forEach { mode ->
+                        FilterChip(
+                            selected = settings.dashboardSecondaryTileMode == mode,
+                            onClick = { onSetDashboardSecondaryTileMode(mode) },
+                            label = { Text(mode.displayName) },
+                            leadingIcon = if (settings.dashboardSecondaryTileMode == mode) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // 5. Speed-Dependent Volume Control (SDVC)
         Card(
             shape = RoundedCornerShape(20.dp),
@@ -1542,6 +1759,9 @@ private fun BehaviourSettingsPane(
     onSetIgnitionAutomationEnabled: (Boolean) -> Unit,
     onResetTrip: () -> Unit,
     onPickQuickActionApp: () -> Unit,
+    onPickAutoLaunchApp: () -> Unit,
+    onSetAutoLaunchDelaySeconds: (Int) -> Unit,
+    onClearAutoLaunchApp: () -> Unit,
     onOpenDefaultLauncher: () -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -1922,6 +2142,61 @@ private fun BehaviourSettingsPane(
             }
         }
 
+        // 4b. Auto-Launch App on Startup
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            val autoApp = installedApps.find { it.packageName == settings.autoLaunchPackage }
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Auto-Launch App on Startup",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = autoApp?.label ?: if (settings.autoLaunchPackage.isNotBlank()) settings.autoLaunchPackage else "Off — launches once per cold start",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (settings.autoLaunchPackage.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (settings.autoLaunchPackage.isNotBlank()) {
+                            OutlinedButton(onClick = onClearAutoLaunchApp, shape = RoundedCornerShape(12.dp)) {
+                                Text("Clear")
+                            }
+                        }
+                        FilledTonalButton(onClick = onPickAutoLaunchApp, shape = RoundedCornerShape(12.dp)) {
+                            Text(if (settings.autoLaunchPackage.isNotBlank()) "Change" else "Choose")
+                        }
+                    }
+                }
+                if (settings.autoLaunchPackage.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Delay:", style = MaterialTheme.typography.bodyMedium)
+                        listOf(3, 5, 10).forEach { sec ->
+                            FilterChip(
+                                selected = settings.autoLaunchDelaySeconds == sec,
+                                onClick = { onSetAutoLaunchDelaySeconds(sec) },
+                                label = { Text("${sec}s") },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // 5. Trip Computer Session Summary
         Card(
             shape = RoundedCornerShape(20.dp),
@@ -2121,7 +2396,7 @@ private fun AboutSettingsPane(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Version 1.2.0 • In-Car Tablet Dashboard",
+                        text = "Version 1.3.0 • In-Car Tablet Dashboard",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary
                     )

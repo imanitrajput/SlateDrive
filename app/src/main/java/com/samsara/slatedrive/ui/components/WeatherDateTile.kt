@@ -1,5 +1,6 @@
 package com.samsara.slatedrive.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samsara.slatedrive.data.model.DashboardSecondaryTileMode
+import com.samsara.slatedrive.data.model.SpeedUnit
 import com.samsara.slatedrive.data.model.SystemStatus
 import com.samsara.slatedrive.data.model.WeatherCondition
 import com.samsara.slatedrive.data.model.WeatherData
@@ -51,7 +55,10 @@ import com.samsara.slatedrive.data.model.WeatherData
 @Composable
 fun WeatherDateTile(
     status: SystemStatus,
-    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 550,
+    secondaryTileMode: DashboardSecondaryTileMode = DashboardSecondaryTileMode.WEATHER_CLOCK,
+    speedUnit: SpeedUnit = SpeedUnit.KM_H,
+    onResetTrip: () -> Unit = {},
+    isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
     modifier: Modifier = Modifier
 ) {
     val (weatherIcon, iconTint) = weatherIconAndTintFor(status.weather)
@@ -63,7 +70,181 @@ fun WeatherDateTile(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        if (isCompact) {
+        if (secondaryTileMode == DashboardSecondaryTileMode.CLOCK_ONLY) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isTight = isCompact || maxHeight < 170.dp
+                val clockSize = when {
+                    isCompact -> 46.sp
+                    isTight -> 44.sp
+                    else -> 64.sp
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(if (isTight) 12.dp else 18.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = status.timeFormatted,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = clockSize,
+                                lineHeight = clockSize,
+                                letterSpacing = (-2).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        if (status.amPmFormatted.isNotBlank()) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                                modifier = Modifier.padding(bottom = if (isTight) 6.dp else 10.dp)
+                            ) {
+                                Text(
+                                    text = status.amPmFormatted,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.5.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(if (isTight) 4.dp else 8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(if (isTight) 15.dp else 19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = status.dateFormatted,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = if (isTight) 13.sp else 16.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        } else if (secondaryTileMode == DashboardSecondaryTileMode.TRIP_CLOCK) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isTight = isCompact || maxHeight < 185.dp || maxWidth < 340.dp
+                val clockFont = if (isTight) 32.sp else 46.sp
+                val distStr = formatTripDistance(status.tripDistanceMeters, speedUnit)
+                val durStr = formatTripDuration(status.tripDurationSeconds)
+                val maxSpd = (status.tripMaxSpeedMps * speedUnit.multiplier).toInt()
+                val avgSpd = (status.tripAvgSpeedMps * speedUnit.multiplier).toInt()
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(if (isTight) 10.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left: Compact 2x2 Trip Computer
+                    Column(
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .fillMaxHeight()
+                            .clickable(onClick = onResetTrip),
+                        verticalArrangement = Arrangement.spacedBy(if (isTight) 4.dp else 8.dp, Alignment.CenterVertically)
+                    ) {
+                        Text(
+                            text = "TRIP • TAP TO RESET",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = if (isTight) 8.sp else 9.sp,
+                                letterSpacing = 0.6.sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MiniTripStat("Dist", distStr, isTight, Modifier.weight(1f))
+                            MiniTripStat("Time", durStr, isTight, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MiniTripStat("Avg", "$avgSpd ${speedUnit.unitSymbol}", isTight, Modifier.weight(1f))
+                            MiniTripStat("Max", "$maxSpd ${speedUnit.unitSymbol}", isTight, Modifier.weight(1f))
+                        }
+                    }
+
+                    VerticalDivider(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = if (isTight) 8.dp else 12.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        thickness = 1.dp
+                    )
+
+                    // Right: Clock & Date
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
+                            Text(
+                                text = status.timeFormatted,
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = clockFont,
+                                    lineHeight = clockFont,
+                                    letterSpacing = (-1.5).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            if (status.amPmFormatted.isNotBlank()) {
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = status.amPmFormatted,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = if (isTight) 10.sp else 11.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(bottom = if (isTight) 4.dp else 8.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = status.dateFormatted,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = if (isTight) 10.sp else 13.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        } else if (isCompact) {
             // Compact Mode: Text-only Weather and Time/Date (No icon containers, pure text)
             Row(
                 modifier = Modifier
@@ -412,6 +593,39 @@ fun WeatherDateTile(
 }
 
 // ── Helper ────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun MiniTripStat(
+    label: String,
+    value: String,
+    isTight: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Column(modifier = Modifier.padding(horizontal = if (isTight) 6.dp else 8.dp, vertical = if (isTight) 3.dp else 5.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isTight) 9.sp else 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (isTight) 11.sp else 13.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
 
 private fun weatherIconAndTintFor(weather: WeatherData): Pair<ImageVector, Color> {
     val icon = when (weather.condition) {

@@ -21,8 +21,8 @@ android {
         applicationId = "com.samsara.slatedrive"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -38,6 +38,9 @@ android {
                 keyAlias = alias
                 keyPassword = keyPass
             }
+            isV1SigningEnabled = true
+            isV2SigningEnabled = true
+            enableV3Signing = true
         }
     }
 
