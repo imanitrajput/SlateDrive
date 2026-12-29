@@ -331,21 +331,24 @@ class SystemStatusMonitor(private val context: Context) {
 
     fun updateWifi() {
         var isConnected = false
+        var isEnabled = false
+        val isAvailable = wifiManager != null
         var ssid = "Disconnected"
 
         try {
+            isEnabled = wifiManager?.isWifiEnabled == true
             val activeNetwork = connectivityManager?.activeNetwork
             val capabilities = connectivityManager?.getNetworkCapabilities(activeNetwork)
             if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                 isConnected = true
+                isEnabled = true
+                @Suppress("DEPRECATION")
                 val info = wifiManager?.connectionInfo
                 val rawSsid = info?.ssid?.replace("\"", "") ?: ""
                 ssid = if (rawSsid.isNotBlank() && rawSsid != "<unknown ssid>") rawSsid else "Connected"
             } else if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-                isConnected = true
                 ssid = "Mobile"
             } else if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-                isConnected = true
                 ssid = "Ethernet"
             }
         } catch (e: Exception) {
@@ -354,6 +357,8 @@ class SystemStatusMonitor(private val context: Context) {
 
         _systemStatus.value = _systemStatus.value.copy(
             isWifiConnected = isConnected,
+            isWifiEnabled = isEnabled,
+            isWifiAvailable = isAvailable,
             wifiSsid = ssid
         )
     }
@@ -361,6 +366,8 @@ class SystemStatusMonitor(private val context: Context) {
     fun updateBluetooth() {
         var isEnabled = false
         var isConnected = false
+        val adapter = bluetoothManager?.adapter
+        val isAvailable = adapter != null
 
         val hasBtPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             androidx.core.content.ContextCompat.checkSelfPermission(
@@ -371,13 +378,10 @@ class SystemStatusMonitor(private val context: Context) {
             true
         }
 
-        if (hasBtPermission) {
+        if (hasBtPermission && adapter != null) {
             try {
-                val adapter = bluetoothManager?.adapter
-                if (adapter != null) {
-                    isEnabled = adapter.isEnabled
-                    isConnected = isEnabled && adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED
-                }
+                isEnabled = adapter.isEnabled
+                isConnected = isEnabled && adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED
             } catch (e: SecurityException) {
                 Log.w(tag, "Bluetooth permission not granted for status inspection: ${e.message}")
             } catch (e: Exception) {
@@ -387,7 +391,9 @@ class SystemStatusMonitor(private val context: Context) {
 
         _systemStatus.value = _systemStatus.value.copy(
             isBluetoothEnabled = isEnabled,
-            isBluetoothConnected = isConnected
+            isBluetoothConnected = isConnected,
+            isBluetoothAvailable = isAvailable,
+            isBluetoothPermissionGranted = hasBtPermission
         )
     }
 
@@ -401,23 +407,31 @@ class SystemStatusMonitor(private val context: Context) {
     }
 
     fun updateHotspot(intent: Intent? = null) {
+        val isAvailable = context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI)
         val isEnabled = if (intent != null && intent.hasExtra("wifi_state")) {
             val state = intent.getIntExtra("wifi_state", 11)
             state == 13 // 13 is WIFI_AP_STATE_ENABLED
         } else {
             isHotspotActive()
         }
-        _systemStatus.value = _systemStatus.value.copy(isHotspotEnabled = isEnabled)
+        _systemStatus.value = _systemStatus.value.copy(
+            isHotspotEnabled = isEnabled,
+            isHotspotAvailable = isAvailable
+        )
     }
 
     fun updateMobileData() {
         var isEnabled = false
+        val hasTelephony = context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY)
+        val isAvailable = hasTelephony && telephonyManager != null
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                isEnabled = telephonyManager?.isDataEnabled ?: false
-            } else {
-                val method = telephonyManager?.javaClass?.getMethod("getDataEnabled")
-                isEnabled = (method?.invoke(telephonyManager) as? Boolean) ?: false
+            if (isAvailable) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    isEnabled = telephonyManager?.isDataEnabled ?: false
+                } else {
+                    val method = telephonyManager?.javaClass?.getMethod("getDataEnabled")
+                    isEnabled = (method?.invoke(telephonyManager) as? Boolean) ?: false
+                }
             }
         } catch (e: Exception) {
             try {
@@ -426,7 +440,10 @@ class SystemStatusMonitor(private val context: Context) {
                 isEnabled = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
             } catch (ignored: Exception) {}
         }
-        _systemStatus.value = _systemStatus.value.copy(isMobileDataEnabled = isEnabled)
+        _systemStatus.value = _systemStatus.value.copy(
+            isMobileDataEnabled = isEnabled,
+            isMobileDataAvailable = isAvailable
+        )
     }
 
     fun updateVolume() {

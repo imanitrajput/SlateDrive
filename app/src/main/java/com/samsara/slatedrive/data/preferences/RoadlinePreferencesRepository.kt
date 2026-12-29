@@ -14,13 +14,22 @@ import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.BrightnessMode
 import com.samsara.slatedrive.data.model.ControlPanelPosition
 import com.samsara.slatedrive.data.model.DashboardSecondaryTileMode
+import com.samsara.slatedrive.data.model.EmblemCropMode
+import com.samsara.slatedrive.data.model.EmblemCropShape
+import com.samsara.slatedrive.data.model.JourneyProgressPlacement
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
+import com.samsara.slatedrive.data.model.SidebarHeaderPosition
 import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.SpeedometerStyle
+import com.samsara.slatedrive.data.model.SpeedometerTickDensity
+import com.samsara.slatedrive.data.model.SubgreetingStyle
 import com.samsara.slatedrive.data.model.TemperatureUnit
 import com.samsara.slatedrive.data.model.ThemeMode
+import com.samsara.slatedrive.data.model.ThreeTileLayout
 import com.samsara.slatedrive.data.model.VehicleBrand
 import com.samsara.slatedrive.data.model.WallpaperMode
+import com.samsara.slatedrive.ui.speedometer.GaugeGeometry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -79,7 +88,39 @@ data class RoadlineSettings(
     val sdvcEnabled: Boolean = false,
     val sdvcLevel: Int = 1,
     val hapticFeedbackEnabled: Boolean = true,
-    val use24HourClock: Boolean = false
+    val use24HourClock: Boolean = false,
+    // ── v2.0: Dynamic Bento Dashboard Grid ──
+    val showSpeedometerTile: Boolean = true,
+    val showSecondaryTile: Boolean = true,
+    val showNavigationTile: Boolean = true,
+    val showMediaTile: Boolean = true,
+    val threeTileLayout: ThreeTileLayout = ThreeTileLayout.TOP_HERO,
+    // ── v2.0: Speedometer Engine & Styles ──
+    val speedometerStyle: SpeedometerStyle = SpeedometerStyle.HYBRID_ANALOGUE,
+    val speedometerTickDensity: SpeedometerTickDensity = SpeedometerTickDensity.STANDARD,
+    val speedometerShowDigital: Boolean = true,
+    val speedometerShowGpsStatus: Boolean = true,
+    val speedometerShowCompass: Boolean = true,
+    val speedometerSmoothingEnabled: Boolean = true,
+    val speedometerVintageWarmAccent: Boolean = false,
+    // ── v2.0: Navigation Journey Progress ──
+    val showJourneyProgress: Boolean = true,
+    val journeyProgressPlacement: JourneyProgressPlacement = JourneyProgressPlacement.BOTH,
+    val allowEstimatedJourneyProgress: Boolean = true,
+    val showJourneyDistance: Boolean = true,
+    val showJourneyDuration: Boolean = true,
+    val showJourneyEta: Boolean = true,
+    // ── v2.0: Performance & Accessibility ──
+    val reducedAnimations: Boolean = false,
+    val lowPerformanceMode: Boolean = false,
+    // ── v2.0: Emblem Fine Adjustment & Subgreetings ──
+    val emblemScale: Float = 1.0f,
+    val emblemOffsetX: Float = 0.0f,
+    val emblemOffsetY: Float = 0.0f,
+    val emblemCropMode: EmblemCropMode = EmblemCropMode.FIT,
+    val emblemCropShape: EmblemCropShape = EmblemCropShape.ROUNDED,
+    val subgreetingStyle: SubgreetingStyle = SubgreetingStyle.PLAYFUL,
+    val sidebarHeaderPosition: SidebarHeaderPosition = SidebarHeaderPosition.TOP
 )
 
 class RoadlinePreferencesRepository(private val context: Context) {
@@ -134,6 +175,33 @@ class RoadlinePreferencesRepository(private val context: Context) {
         val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
         val USE_24_HOUR_CLOCK = booleanPreferencesKey("use_24_hour_clock")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
+        val SHOW_SPEEDOMETER_TILE = booleanPreferencesKey("show_speedometer_tile")
+        val SHOW_SECONDARY_TILE = booleanPreferencesKey("show_secondary_tile")
+        val SHOW_NAVIGATION_TILE = booleanPreferencesKey("show_navigation_tile")
+        val SHOW_MEDIA_TILE = booleanPreferencesKey("show_media_tile")
+        val THREE_TILE_LAYOUT = stringPreferencesKey("three_tile_layout")
+        val SPEEDOMETER_STYLE = stringPreferencesKey("speedometer_style")
+        val SPEEDOMETER_TICK_DENSITY = stringPreferencesKey("speedometer_tick_density")
+        val SPEEDOMETER_SHOW_DIGITAL = booleanPreferencesKey("speedometer_show_digital")
+        val SPEEDOMETER_SHOW_GPS_STATUS = booleanPreferencesKey("speedometer_show_gps_status")
+        val SPEEDOMETER_SHOW_COMPASS = booleanPreferencesKey("speedometer_show_compass")
+        val SPEEDOMETER_SMOOTHING_ENABLED = booleanPreferencesKey("speedometer_smoothing_enabled")
+        val SPEEDOMETER_VINTAGE_WARM_ACCENT = booleanPreferencesKey("speedometer_vintage_warm_accent")
+        val SHOW_JOURNEY_PROGRESS = booleanPreferencesKey("show_journey_progress")
+        val JOURNEY_PROGRESS_PLACEMENT = stringPreferencesKey("journey_progress_placement")
+        val ALLOW_ESTIMATED_JOURNEY_PROGRESS = booleanPreferencesKey("allow_estimated_journey_progress")
+        val SHOW_JOURNEY_DISTANCE = booleanPreferencesKey("show_journey_distance")
+        val SHOW_JOURNEY_DURATION = booleanPreferencesKey("show_journey_duration")
+        val SHOW_JOURNEY_ETA = booleanPreferencesKey("show_journey_eta")
+        val REDUCED_ANIMATIONS = booleanPreferencesKey("reduced_animations")
+        val LOW_PERFORMANCE_MODE = booleanPreferencesKey("low_performance_mode")
+        val EMBLEM_SCALE = floatPreferencesKey("emblem_scale")
+        val EMBLEM_OFFSET_X = floatPreferencesKey("emblem_offset_x")
+        val EMBLEM_OFFSET_Y = floatPreferencesKey("emblem_offset_y")
+        val EMBLEM_CROP_MODE = stringPreferencesKey("emblem_crop_mode")
+        val EMBLEM_CROP_SHAPE = stringPreferencesKey("emblem_crop_shape")
+        val SUBGREETING_STYLE = stringPreferencesKey("subgreeting_style")
+        val SIDEBAR_HEADER_POSITION = stringPreferencesKey("sidebar_header_position")
     }
 
     val settingsFlow: Flow<RoadlineSettings> = context.dataStore.data
@@ -259,7 +327,16 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 DashboardSecondaryTileMode.WEATHER_CLOCK
             }
             val rawScale = prefs[Keys.SPEEDOMETER_MAX_SCALE] ?: 240
-            val maxScale = if (rawScale in listOf(160, 200, 240)) rawScale else 240
+            val maxScale = GaugeGeometry.clampMaxScale(rawScale, speedUnit)
+
+            val threeTileLayout = safeEnum(prefs[Keys.THREE_TILE_LAYOUT], ThreeTileLayout.TOP_HERO)
+            val speedometerStyle = safeEnum(prefs[Keys.SPEEDOMETER_STYLE], SpeedometerStyle.HYBRID_ANALOGUE)
+            val speedometerTickDensity = safeEnum(prefs[Keys.SPEEDOMETER_TICK_DENSITY], SpeedometerTickDensity.STANDARD)
+            val journeyPlacement = safeEnum(prefs[Keys.JOURNEY_PROGRESS_PLACEMENT], JourneyProgressPlacement.BOTH)
+            val emblemCropMode = safeEnum(prefs[Keys.EMBLEM_CROP_MODE], EmblemCropMode.FIT)
+            val emblemCropShape = safeEnum(prefs[Keys.EMBLEM_CROP_SHAPE], EmblemCropShape.ROUNDED)
+            val subgreetingStyle = safeEnum(prefs[Keys.SUBGREETING_STYLE], SubgreetingStyle.PLAYFUL)
+            val sidebarHeaderPosition = safeEnum(prefs[Keys.SIDEBAR_HEADER_POSITION], SidebarHeaderPosition.TOP)
 
             RoadlineSettings(
                 userName = prefs[Keys.USER_NAME] ?: "User",
@@ -310,7 +387,34 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 sdvcEnabled = prefs[Keys.SDVC_ENABLED] ?: false,
                 sdvcLevel = (prefs[Keys.SDVC_LEVEL] ?: 1).coerceIn(1, 3),
                 hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
-                use24HourClock = prefs[Keys.USE_24_HOUR_CLOCK] ?: false
+                use24HourClock = prefs[Keys.USE_24_HOUR_CLOCK] ?: false,
+                showSpeedometerTile = prefs[Keys.SHOW_SPEEDOMETER_TILE] ?: true,
+                showSecondaryTile = prefs[Keys.SHOW_SECONDARY_TILE] ?: true,
+                showNavigationTile = prefs[Keys.SHOW_NAVIGATION_TILE] ?: true,
+                showMediaTile = prefs[Keys.SHOW_MEDIA_TILE] ?: true,
+                threeTileLayout = threeTileLayout,
+                speedometerStyle = speedometerStyle,
+                speedometerTickDensity = speedometerTickDensity,
+                speedometerShowDigital = prefs[Keys.SPEEDOMETER_SHOW_DIGITAL] ?: true,
+                speedometerShowGpsStatus = prefs[Keys.SPEEDOMETER_SHOW_GPS_STATUS] ?: true,
+                speedometerShowCompass = prefs[Keys.SPEEDOMETER_SHOW_COMPASS] ?: true,
+                speedometerSmoothingEnabled = prefs[Keys.SPEEDOMETER_SMOOTHING_ENABLED] ?: true,
+                speedometerVintageWarmAccent = prefs[Keys.SPEEDOMETER_VINTAGE_WARM_ACCENT] ?: false,
+                showJourneyProgress = prefs[Keys.SHOW_JOURNEY_PROGRESS] ?: true,
+                journeyProgressPlacement = journeyPlacement,
+                allowEstimatedJourneyProgress = prefs[Keys.ALLOW_ESTIMATED_JOURNEY_PROGRESS] ?: true,
+                showJourneyDistance = prefs[Keys.SHOW_JOURNEY_DISTANCE] ?: true,
+                showJourneyDuration = prefs[Keys.SHOW_JOURNEY_DURATION] ?: true,
+                showJourneyEta = prefs[Keys.SHOW_JOURNEY_ETA] ?: true,
+                reducedAnimations = prefs[Keys.REDUCED_ANIMATIONS] ?: false,
+                lowPerformanceMode = prefs[Keys.LOW_PERFORMANCE_MODE] ?: false,
+                emblemScale = (prefs[Keys.EMBLEM_SCALE] ?: 1.0f).coerceIn(0.4f, 2.5f),
+                emblemOffsetX = (prefs[Keys.EMBLEM_OFFSET_X] ?: 0.0f).coerceIn(-1.0f, 1.0f),
+                emblemOffsetY = (prefs[Keys.EMBLEM_OFFSET_Y] ?: 0.0f).coerceIn(-1.0f, 1.0f),
+                emblemCropMode = emblemCropMode,
+                emblemCropShape = emblemCropShape,
+                subgreetingStyle = subgreetingStyle,
+                sidebarHeaderPosition = sidebarHeaderPosition
             )
         }
 
@@ -459,7 +563,7 @@ class RoadlinePreferencesRepository(private val context: Context) {
     }
 
     suspend fun setSpeedometerMaxScale(scale: Int) {
-        val valid = if (scale in listOf(160, 200, 240)) scale else 240
+        val valid = if (scale in GaugeGeometry.ALL_VALID_SCALES) scale else 240
         context.dataStore.edit { it[Keys.SPEEDOMETER_MAX_SCALE] = valid }
     }
 
@@ -510,6 +614,138 @@ class RoadlinePreferencesRepository(private val context: Context) {
 
     suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
+    }
+
+    suspend fun setShowSpeedometerTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_SPEEDOMETER_TILE] = show }
+    }
+
+    suspend fun setShowSecondaryTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_SECONDARY_TILE] = show }
+    }
+
+    suspend fun setShowNavigationTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_NAVIGATION_TILE] = show }
+    }
+
+    suspend fun setShowMediaTile(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_MEDIA_TILE] = show }
+    }
+
+    suspend fun setThreeTileLayout(layout: ThreeTileLayout) {
+        context.dataStore.edit { it[Keys.THREE_TILE_LAYOUT] = layout.name }
+    }
+
+    suspend fun setSpeedometerStyle(style: SpeedometerStyle) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_STYLE] = style.name }
+    }
+
+    suspend fun setSpeedometerTickDensity(density: SpeedometerTickDensity) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_TICK_DENSITY] = density.name }
+    }
+
+    suspend fun setSpeedometerShowDigital(show: Boolean) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_SHOW_DIGITAL] = show }
+    }
+
+    suspend fun setSpeedometerShowGpsStatus(show: Boolean) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_SHOW_GPS_STATUS] = show }
+    }
+
+    suspend fun setSpeedometerShowCompass(show: Boolean) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_SHOW_COMPASS] = show }
+    }
+
+    suspend fun setSpeedometerSmoothingEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_SMOOTHING_ENABLED] = enabled }
+    }
+
+    suspend fun setSpeedometerVintageWarmAccent(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SPEEDOMETER_VINTAGE_WARM_ACCENT] = enabled }
+    }
+
+    suspend fun resetSpeedometerDefaults() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SPEEDOMETER_STYLE] = SpeedometerStyle.HYBRID_ANALOGUE.name
+            prefs[Keys.SPEEDOMETER_MAX_SCALE] = 240
+            prefs[Keys.SPEEDOMETER_TICK_DENSITY] = SpeedometerTickDensity.STANDARD.name
+            prefs[Keys.SPEEDOMETER_SHOW_DIGITAL] = true
+            prefs[Keys.SPEEDOMETER_SHOW_GPS_STATUS] = true
+            prefs[Keys.SPEEDOMETER_SHOW_COMPASS] = true
+            prefs[Keys.SPEEDOMETER_SMOOTHING_ENABLED] = true
+            prefs[Keys.SPEEDOMETER_VINTAGE_WARM_ACCENT] = false
+            prefs[Keys.SPEED_WARNING_ENABLED] = false
+            prefs[Keys.SPEED_WARNING_LIMIT] = 100
+        }
+    }
+
+    suspend fun setShowJourneyProgress(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_JOURNEY_PROGRESS] = show }
+    }
+
+    suspend fun setJourneyProgressPlacement(placement: JourneyProgressPlacement) {
+        context.dataStore.edit { it[Keys.JOURNEY_PROGRESS_PLACEMENT] = placement.name }
+    }
+
+    suspend fun setAllowEstimatedJourneyProgress(allow: Boolean) {
+        context.dataStore.edit { it[Keys.ALLOW_ESTIMATED_JOURNEY_PROGRESS] = allow }
+    }
+
+    suspend fun setShowJourneyDistance(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_JOURNEY_DISTANCE] = show }
+    }
+
+    suspend fun setShowJourneyDuration(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_JOURNEY_DURATION] = show }
+    }
+
+    suspend fun setShowJourneyEta(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_JOURNEY_ETA] = show }
+    }
+
+    suspend fun setReducedAnimations(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.REDUCED_ANIMATIONS] = enabled }
+    }
+
+    suspend fun setLowPerformanceMode(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.LOW_PERFORMANCE_MODE] = enabled }
+    }
+
+    suspend fun setEmblemScale(scale: Float) {
+        context.dataStore.edit { it[Keys.EMBLEM_SCALE] = scale.coerceIn(0.4f, 2.5f) }
+    }
+
+    suspend fun setEmblemOffset(offsetX: Float, offsetY: Float) {
+        context.dataStore.edit {
+            it[Keys.EMBLEM_OFFSET_X] = offsetX.coerceIn(-1.0f, 1.0f)
+            it[Keys.EMBLEM_OFFSET_Y] = offsetY.coerceIn(-1.0f, 1.0f)
+        }
+    }
+
+    suspend fun setEmblemCropMode(mode: EmblemCropMode) {
+        context.dataStore.edit { it[Keys.EMBLEM_CROP_MODE] = mode.name }
+    }
+
+    suspend fun setEmblemCropShape(shape: EmblemCropShape) {
+        context.dataStore.edit { it[Keys.EMBLEM_CROP_SHAPE] = shape.name }
+    }
+
+    suspend fun resetEmblemTransform() {
+        context.dataStore.edit {
+            it[Keys.EMBLEM_SCALE] = 1.0f
+            it[Keys.EMBLEM_OFFSET_X] = 0.0f
+            it[Keys.EMBLEM_OFFSET_Y] = 0.0f
+            it[Keys.EMBLEM_CROP_MODE] = EmblemCropMode.FIT.name
+            it[Keys.EMBLEM_CROP_SHAPE] = EmblemCropShape.ROUNDED.name
+        }
+    }
+
+    suspend fun setSubgreetingStyle(style: SubgreetingStyle) {
+        context.dataStore.edit { it[Keys.SUBGREETING_STYLE] = style.name }
+    }
+
+    suspend fun setSidebarHeaderPosition(position: SidebarHeaderPosition) {
+        context.dataStore.edit { it[Keys.SIDEBAR_HEADER_POSITION] = position.name }
     }
 
     suspend fun toggleHidePackage(packageName: String, currentHidden: List<String>) {
@@ -572,6 +808,33 @@ class RoadlinePreferencesRepository(private val context: Context) {
         json.put("sdvcLevel", settings.sdvcLevel)
         json.put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
         json.put("use24HourClock", settings.use24HourClock)
+        json.put("showSpeedometerTile", settings.showSpeedometerTile)
+        json.put("showSecondaryTile", settings.showSecondaryTile)
+        json.put("showNavigationTile", settings.showNavigationTile)
+        json.put("showMediaTile", settings.showMediaTile)
+        json.put("threeTileLayout", settings.threeTileLayout.name)
+        json.put("speedometerStyle", settings.speedometerStyle.name)
+        json.put("speedometerTickDensity", settings.speedometerTickDensity.name)
+        json.put("speedometerShowDigital", settings.speedometerShowDigital)
+        json.put("speedometerShowGpsStatus", settings.speedometerShowGpsStatus)
+        json.put("speedometerShowCompass", settings.speedometerShowCompass)
+        json.put("speedometerSmoothingEnabled", settings.speedometerSmoothingEnabled)
+        json.put("speedometerVintageWarmAccent", settings.speedometerVintageWarmAccent)
+        json.put("showJourneyProgress", settings.showJourneyProgress)
+        json.put("journeyProgressPlacement", settings.journeyProgressPlacement.name)
+        json.put("allowEstimatedJourneyProgress", settings.allowEstimatedJourneyProgress)
+        json.put("showJourneyDistance", settings.showJourneyDistance)
+        json.put("showJourneyDuration", settings.showJourneyDuration)
+        json.put("showJourneyEta", settings.showJourneyEta)
+        json.put("reducedAnimations", settings.reducedAnimations)
+        json.put("lowPerformanceMode", settings.lowPerformanceMode)
+        json.put("emblemScale", settings.emblemScale.toDouble())
+        json.put("emblemOffsetX", settings.emblemOffsetX.toDouble())
+        json.put("emblemOffsetY", settings.emblemOffsetY.toDouble())
+        json.put("emblemCropMode", settings.emblemCropMode.name)
+        json.put("emblemCropShape", settings.emblemCropShape.name)
+        json.put("subgreetingStyle", settings.subgreetingStyle.name)
+        json.put("sidebarHeaderPosition", settings.sidebarHeaderPosition.name)
         return json.toString(2)
     }
 
@@ -650,6 +913,33 @@ class RoadlinePreferencesRepository(private val context: Context) {
                 if (json.has("sdvcLevel")) prefs[Keys.SDVC_LEVEL] = json.getInt("sdvcLevel").coerceIn(1, 3)
                 if (json.has("hapticFeedbackEnabled")) prefs[Keys.HAPTIC_FEEDBACK_ENABLED] = json.getBoolean("hapticFeedbackEnabled")
                 if (json.has("use24HourClock")) prefs[Keys.USE_24_HOUR_CLOCK] = json.getBoolean("use24HourClock")
+                if (json.has("showSpeedometerTile")) prefs[Keys.SHOW_SPEEDOMETER_TILE] = json.getBoolean("showSpeedometerTile")
+                if (json.has("showSecondaryTile")) prefs[Keys.SHOW_SECONDARY_TILE] = json.getBoolean("showSecondaryTile")
+                if (json.has("showNavigationTile")) prefs[Keys.SHOW_NAVIGATION_TILE] = json.getBoolean("showNavigationTile")
+                if (json.has("showMediaTile")) prefs[Keys.SHOW_MEDIA_TILE] = json.getBoolean("showMediaTile")
+                if (json.has("threeTileLayout")) prefs[Keys.THREE_TILE_LAYOUT] = json.getString("threeTileLayout")
+                if (json.has("speedometerStyle")) prefs[Keys.SPEEDOMETER_STYLE] = json.getString("speedometerStyle")
+                if (json.has("speedometerTickDensity")) prefs[Keys.SPEEDOMETER_TICK_DENSITY] = json.getString("speedometerTickDensity")
+                if (json.has("speedometerShowDigital")) prefs[Keys.SPEEDOMETER_SHOW_DIGITAL] = json.getBoolean("speedometerShowDigital")
+                if (json.has("speedometerShowGpsStatus")) prefs[Keys.SPEEDOMETER_SHOW_GPS_STATUS] = json.getBoolean("speedometerShowGpsStatus")
+                if (json.has("speedometerShowCompass")) prefs[Keys.SPEEDOMETER_SHOW_COMPASS] = json.getBoolean("speedometerShowCompass")
+                if (json.has("speedometerSmoothingEnabled")) prefs[Keys.SPEEDOMETER_SMOOTHING_ENABLED] = json.getBoolean("speedometerSmoothingEnabled")
+                if (json.has("speedometerVintageWarmAccent")) prefs[Keys.SPEEDOMETER_VINTAGE_WARM_ACCENT] = json.getBoolean("speedometerVintageWarmAccent")
+                if (json.has("showJourneyProgress")) prefs[Keys.SHOW_JOURNEY_PROGRESS] = json.getBoolean("showJourneyProgress")
+                if (json.has("journeyProgressPlacement")) prefs[Keys.JOURNEY_PROGRESS_PLACEMENT] = json.getString("journeyProgressPlacement")
+                if (json.has("allowEstimatedJourneyProgress")) prefs[Keys.ALLOW_ESTIMATED_JOURNEY_PROGRESS] = json.getBoolean("allowEstimatedJourneyProgress")
+                if (json.has("showJourneyDistance")) prefs[Keys.SHOW_JOURNEY_DISTANCE] = json.getBoolean("showJourneyDistance")
+                if (json.has("showJourneyDuration")) prefs[Keys.SHOW_JOURNEY_DURATION] = json.getBoolean("showJourneyDuration")
+                if (json.has("showJourneyEta")) prefs[Keys.SHOW_JOURNEY_ETA] = json.getBoolean("showJourneyEta")
+                if (json.has("reducedAnimations")) prefs[Keys.REDUCED_ANIMATIONS] = json.getBoolean("reducedAnimations")
+                if (json.has("lowPerformanceMode")) prefs[Keys.LOW_PERFORMANCE_MODE] = json.getBoolean("lowPerformanceMode")
+                if (json.has("emblemScale")) prefs[Keys.EMBLEM_SCALE] = json.getDouble("emblemScale").toFloat().coerceIn(0.4f, 2.5f)
+                if (json.has("emblemOffsetX")) prefs[Keys.EMBLEM_OFFSET_X] = json.getDouble("emblemOffsetX").toFloat().coerceIn(-1.0f, 1.0f)
+                if (json.has("emblemOffsetY")) prefs[Keys.EMBLEM_OFFSET_Y] = json.getDouble("emblemOffsetY").toFloat().coerceIn(-1.0f, 1.0f)
+                if (json.has("emblemCropMode")) prefs[Keys.EMBLEM_CROP_MODE] = json.getString("emblemCropMode")
+                if (json.has("emblemCropShape")) prefs[Keys.EMBLEM_CROP_SHAPE] = json.getString("emblemCropShape")
+                if (json.has("subgreetingStyle")) prefs[Keys.SUBGREETING_STYLE] = json.getString("subgreetingStyle")
+                if (json.has("sidebarHeaderPosition")) prefs[Keys.SIDEBAR_HEADER_POSITION] = json.getString("sidebarHeaderPosition")
             }
             true
         } catch (e: Exception) {
@@ -660,6 +950,17 @@ class RoadlinePreferencesRepository(private val context: Context) {
     suspend fun setHasCompletedOnboarding(completed: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.HAS_COMPLETED_ONBOARDING] = completed
+        }
+    }
+
+    companion object {
+        inline fun <reified T : Enum<T>> safeEnum(name: String?, fallback: T): T {
+            if (name.isNullOrBlank()) return fallback
+            return try {
+                enumValueOf<T>(name)
+            } catch (_: IllegalArgumentException) {
+                fallback
+            }
         }
     }
 }

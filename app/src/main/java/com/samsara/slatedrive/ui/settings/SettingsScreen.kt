@@ -128,9 +128,10 @@ import com.samsara.slatedrive.ui.components.formatTripDuration
 
 enum class SettingsTab(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     PERSONALISATION("Personalisation", Icons.Default.Palette),
+    DASHBOARD("Dashboard", Icons.Default.Tune),
     APPLICATIONS("Applications", Icons.Default.Apps),
     DISPLAY_SOUND("Display & Sound", Icons.Default.BrightnessMedium),
-    BEHAVIOUR("Behaviour", Icons.Default.Tune),
+    BEHAVIOUR("Behaviour", Icons.Default.Settings),
     ABOUT("About", Icons.Default.Info)
 }
 
@@ -201,6 +202,7 @@ fun SettingsScreen(
     onOpenDefaultLauncherSettings: () -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
+    v2Callbacks: V2SettingsCallbacks = V2SettingsCallbacks(),
     initialTab: SettingsTab = SettingsTab.PERSONALISATION,
     modifier: Modifier = Modifier
 ) {
@@ -354,7 +356,22 @@ fun SettingsScreen(
                             onSetAccentColor = onSetAccentColor,
                             onSetWallpaperMode = onSetWallpaperMode,
                             onUploadCustomEmblem = onUploadCustomEmblem,
-                            onResetCustomEmblem = onResetCustomEmblem
+                            onResetCustomEmblem = onResetCustomEmblem,
+                            v2Callbacks = v2Callbacks
+                        )
+                    }
+                    SettingsTab.DASHBOARD -> {
+                        DashboardSettingsPane(
+                            settings = settings,
+                            onSetControlPanelPosition = onSetControlPanelPosition,
+                            onSetShowTopStatusBar = onSetShowTopStatusBar,
+                            onSetShowBatteryInStatusBar = onSetShowBatteryInStatusBar,
+                            onSetDashboardSecondaryTileMode = onSetDashboardSecondaryTileMode,
+                            onSetShowWifiTile = onSetShowWifiTile,
+                            onSetShowBluetoothTile = onSetShowBluetoothTile,
+                            onSetShowHotspotTile = onSetShowHotspotTile,
+                            onSetShowMobileDataTile = onSetShowMobileDataTile,
+                            v2Callbacks = v2Callbacks
                         )
                     }
                     SettingsTab.APPLICATIONS -> {
@@ -380,7 +397,13 @@ fun SettingsScreen(
                             onSetIncludeSelf = onSetIncludeSelfInDrawer,
                             onSetHomeAddress = onSetHomeAddress,
                             onUnhideApp = onUnhideApp,
-                            onToggleHideApp = onToggleHideApp
+                            onToggleHideApp = onToggleHideApp,
+                            onPickAutoLaunchApp = {
+                                isPickingAutoLaunchApp = true
+                                activePickerTitle = "Select Auto-Launch Application"
+                            },
+                            onSetAutoLaunchDelaySeconds = onSetAutoLaunchDelaySeconds,
+                            onClearAutoLaunchApp = { onSetAutoLaunchPackage("") }
                         )
                     }
                     SettingsTab.DISPLAY_SOUND -> {
@@ -402,7 +425,8 @@ fun SettingsScreen(
                             onSetDashboardSecondaryTileMode = onSetDashboardSecondaryTileMode,
                             onSetSdvcEnabled = onSetSdvcEnabled,
                             onSetSdvcLevel = onSetSdvcLevel,
-                            onSetHapticFeedbackEnabled = onSetHapticFeedbackEnabled
+                            onSetHapticFeedbackEnabled = onSetHapticFeedbackEnabled,
+                            v2Callbacks = v2Callbacks
                         )
                     }
                     SettingsTab.BEHAVIOUR -> {
@@ -433,7 +457,8 @@ fun SettingsScreen(
                             },
                             onSetAutoLaunchDelaySeconds = onSetAutoLaunchDelaySeconds,
                             onClearAutoLaunchApp = { onSetAutoLaunchPackage("") },
-                            onOpenDefaultLauncher = onOpenDefaultLauncherSettings
+                            onOpenDefaultLauncher = onOpenDefaultLauncherSettings,
+                            v2Callbacks = v2Callbacks
                         )
                     }
                     SettingsTab.ABOUT -> {
@@ -529,11 +554,13 @@ private fun PersonalisationSettingsPane(
     onSetAccentColor: (AccentColor) -> Unit,
     onSetWallpaperMode: (WallpaperMode) -> Unit,
     onUploadCustomEmblem: (Uri) -> Unit,
-    onResetCustomEmblem: () -> Unit
+    onResetCustomEmblem: () -> Unit,
+    v2Callbacks: V2SettingsCallbacks = V2SettingsCallbacks()
 ) {
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     var nameInput by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var showEmblemFineTuneDialog by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -593,6 +620,15 @@ private fun PersonalisationSettingsPane(
                         Text("Save")
                     }
                 }
+
+                SubgreetingStyleSelector(
+                    selectedStyle = settings.subgreetingStyle,
+                    onSelectStyle = v2Callbacks.onSetSubgreetingStyle
+                )
+                SidebarHeaderPositionSelector(
+                    selectedPosition = settings.sidebarHeaderPosition,
+                    onSelectPosition = v2Callbacks.onSetSidebarHeaderPosition
+                )
             }
         }
 
@@ -621,7 +657,12 @@ private fun PersonalisationSettingsPane(
                     }
                     VehicleEmblem(
                         brand = settings.vehicleBrand,
-                        customLogoUri = settings.customLogoUri
+                        customLogoUri = settings.customLogoUri,
+                        scale = settings.emblemScale,
+                        offsetX = settings.emblemOffsetX,
+                        offsetY = settings.emblemOffsetY,
+                        cropMode = settings.emblemCropMode,
+                        cropShape = settings.emblemCropShape
                     )
                 }
 
@@ -664,6 +705,14 @@ private fun PersonalisationSettingsPane(
                             Text(if (settings.customLogoUri.isNotBlank()) "Change Emblem Image" else "Upload Emblem Image")
                         }
                         if (settings.customLogoUri.isNotBlank()) {
+                            FilledTonalButton(
+                                onClick = { showEmblemFineTuneDialog = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Fine-Tune…")
+                            }
                             OutlinedButton(
                                 onClick = onResetCustomEmblem,
                                 shape = RoundedCornerShape(12.dp)
@@ -671,6 +720,14 @@ private fun PersonalisationSettingsPane(
                                 Text("Reset")
                             }
                         }
+                    }
+
+                    if (showEmblemFineTuneDialog && settings.customLogoUri.isNotBlank()) {
+                        EmblemFineTuneDialog(
+                            settings = settings,
+                            callbacks = v2Callbacks,
+                            onDismiss = { showEmblemFineTuneDialog = false }
+                        )
                     }
                 }
             }
@@ -829,6 +886,209 @@ private fun PersonalisationSettingsPane(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DashboardSettingsPane(
+    settings: RoadlineSettings,
+    onSetControlPanelPosition: (ControlPanelPosition) -> Unit,
+    onSetShowTopStatusBar: (Boolean) -> Unit,
+    onSetShowBatteryInStatusBar: (Boolean) -> Unit,
+    onSetDashboardSecondaryTileMode: (DashboardSecondaryTileMode) -> Unit,
+    onSetShowWifiTile: (Boolean) -> Unit,
+    onSetShowBluetoothTile: (Boolean) -> Unit,
+    onSetShowHotspotTile: (Boolean) -> Unit,
+    onSetShowMobileDataTile: (Boolean) -> Unit,
+    v2Callbacks: V2SettingsCallbacks
+) {
+    val scrollState = rememberScrollState()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            text = "Dashboard",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        DashboardV2SettingsCard(settings = settings, callbacks = v2Callbacks)
+
+        // Control Center Position (Driver Steering Side)
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Control Center Position (Driver Steering Side)",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Position the sidebar closest to your steering wheel so shortcuts and sliders are within easy reach while driving.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ControlPanelPosition.values().forEach { position ->
+                        val isSelected = settings.controlPanelPosition == position
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSetControlPanelPosition(position) },
+                            label = {
+                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                    Text(
+                                        text = position.displayName,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                    Text(
+                                        text = position.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Status Bar & Secondary Info Tile Options
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Show Top Status Bar",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Hide to reclaim extra vertical room for dashboard tiles",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.showTopStatusBar,
+                        onCheckedChange = onSetShowTopStatusBar
+                    )
+                }
+
+                if (settings.showTopStatusBar) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = "Show Battery Indicator",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Display battery icon and percentage (turn off for hardwired head units)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showBatteryInStatusBar,
+                            onCheckedChange = onSetShowBatteryInStatusBar
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Secondary Info Tile Mode",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = settings.dashboardSecondaryTileMode.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DashboardSecondaryTileMode.values().forEach { mode ->
+                        FilterChip(
+                            selected = settings.dashboardSecondaryTileMode == mode,
+                            onClick = { onSetDashboardSecondaryTileMode(mode) },
+                            label = { Text(mode.displayName) },
+                            leadingIcon = if (settings.dashboardSecondaryTileMode == mode) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Connectivity Grid Tiles
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Connectivity Tiles",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Choose which quick toggles appear in the Connectivity card. The grid adjusts automatically or hides when all are turned off.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val tileToggles = listOf(
+                        Triple("Wi-Fi", settings.showWifiTile, onSetShowWifiTile),
+                        Triple("Bluetooth", settings.showBluetoothTile, onSetShowBluetoothTile),
+                        Triple("Hotspot", settings.showHotspotTile, onSetShowHotspotTile),
+                        Triple("Mobile Data", settings.showMobileDataTile, onSetShowMobileDataTile)
+                    )
+                    tileToggles.forEach { (label, checked, onChange) ->
+                        FilterChip(
+                            selected = checked,
+                            onClick = { onChange(!checked) },
+                            label = { Text(label) },
+                            leadingIcon = if (checked) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ApplicationsSettingsPane(
     settings: RoadlineSettings,
@@ -843,7 +1103,10 @@ private fun ApplicationsSettingsPane(
     onSetIncludeSelf: (Boolean) -> Unit,
     onSetHomeAddress: (String) -> Unit,
     onUnhideApp: (String) -> Unit,
-    onToggleHideApp: (String) -> Unit
+    onToggleHideApp: (String) -> Unit,
+    onPickAutoLaunchApp: () -> Unit = {},
+    onSetAutoLaunchDelaySeconds: (Int) -> Unit = {},
+    onClearAutoLaunchApp: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val context = LocalContext.current
@@ -1155,6 +1418,61 @@ private fun ApplicationsSettingsPane(
                 }
             }
         }
+
+        // 6. Auto-Launch App on Startup
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            val autoApp = installedApps.find { it.packageName == settings.autoLaunchPackage }
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Auto-Launch App on Startup",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = autoApp?.label ?: if (settings.autoLaunchPackage.isNotBlank()) settings.autoLaunchPackage else "Off (launches once per cold start)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (settings.autoLaunchPackage.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (settings.autoLaunchPackage.isNotBlank()) {
+                            OutlinedButton(onClick = onClearAutoLaunchApp, shape = RoundedCornerShape(12.dp)) {
+                                Text("Clear")
+                            }
+                        }
+                        FilledTonalButton(onClick = onPickAutoLaunchApp, shape = RoundedCornerShape(12.dp)) {
+                            Text(if (settings.autoLaunchPackage.isNotBlank()) "Change" else "Choose")
+                        }
+                    }
+                }
+                if (settings.autoLaunchPackage.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Delay:", style = MaterialTheme.typography.bodyMedium)
+                        listOf(3, 5, 10).forEach { sec ->
+                            FilterChip(
+                                selected = settings.autoLaunchDelaySeconds == sec,
+                                onClick = { onSetAutoLaunchDelaySeconds(sec) },
+                                label = { Text("${sec}s") },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Modal Dialog to Manage App Visibility (Hide / Unhide)
@@ -1238,7 +1556,8 @@ private fun DisplaySoundSettingsPane(
     onSetDashboardSecondaryTileMode: (DashboardSecondaryTileMode) -> Unit = {},
     onSetSdvcEnabled: (Boolean) -> Unit,
     onSetSdvcLevel: (Int) -> Unit,
-    onSetHapticFeedbackEnabled: (Boolean) -> Unit
+    onSetHapticFeedbackEnabled: (Boolean) -> Unit,
+    v2Callbacks: V2SettingsCallbacks = V2SettingsCallbacks()
 ) {
     val scrollState = rememberScrollState()
     val context = LocalContext.current
@@ -1334,27 +1653,11 @@ private fun DisplaySoundSettingsPane(
                         }
                     }
 
-                    Text(
-                        text = "Analog Dial Max Scale",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurface
+                    SpeedometerV2Controls(
+                        settings = settings,
+                        callbacks = v2Callbacks,
+                        onSetSpeedometerMaxScale = onSetSpeedometerMaxScale
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        listOf(160, 200, 240).forEach { scale ->
-                            FilterChip(
-                                selected = settings.speedometerMaxScale == scale,
-                                onClick = { onSetSpeedometerMaxScale(scale) },
-                                label = { Text("$scale ${settings.speedUnit.unitSymbol}") },
-                                leadingIcon = if (settings.speedometerMaxScale == scale) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                        }
-                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1562,91 +1865,6 @@ private fun DisplaySoundSettingsPane(
             }
         }
 
-        // 4b. Status Bar & Secondary Tile Options
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            text = "Show Top Status Bar",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Hide to reclaim extra vertical room for dashboard tiles",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.showTopStatusBar,
-                        onCheckedChange = onSetShowTopStatusBar
-                    )
-                }
-
-                if (settings.showTopStatusBar) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = "Show Battery Indicator",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Display battery icon and percentage (turn off for hardwired head units)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = settings.showBatteryInStatusBar,
-                            onCheckedChange = onSetShowBatteryInStatusBar
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Secondary Info Tile Mode",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = settings.dashboardSecondaryTileMode.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DashboardSecondaryTileMode.values().forEach { mode ->
-                        FilterChip(
-                            selected = settings.dashboardSecondaryTileMode == mode,
-                            onClick = { onSetDashboardSecondaryTileMode(mode) },
-                            label = { Text(mode.displayName) },
-                            leadingIcon = if (settings.dashboardSecondaryTileMode == mode) {
-                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
-                }
-            }
-        }
-
         // 5. Speed-Dependent Volume Control (SDVC)
         Card(
             shape = RoundedCornerShape(20.dp),
@@ -1762,7 +1980,8 @@ private fun BehaviourSettingsPane(
     onPickAutoLaunchApp: () -> Unit,
     onSetAutoLaunchDelaySeconds: (Int) -> Unit,
     onClearAutoLaunchApp: () -> Unit,
-    onOpenDefaultLauncher: () -> Unit
+    onOpenDefaultLauncher: () -> Unit,
+    v2Callbacks: V2SettingsCallbacks = V2SettingsCallbacks()
 ) {
     val scrollState = rememberScrollState()
     val context = LocalContext.current
@@ -1789,51 +2008,9 @@ private fun BehaviourSettingsPane(
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // 1. Control Center Position (Driver Steering Side)
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = "Control Center Position (Driver Steering Side)",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Position the quick control center pane closest to your steering wheel so shortcuts and sliders are within easy reach while driving.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        NavigationJourneySettingsCard(settings = settings, callbacks = v2Callbacks)
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    ControlPanelPosition.values().forEach { position ->
-                        val isSelected = settings.controlPanelPosition == position
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onSetControlPanelPosition(position) },
-                            label = {
-                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                                    Text(
-                                        text = position.displayName,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                    Text(
-                                        text = position.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
-                }
-            }
-        }
+        PerformanceSettingsCard(settings = settings, callbacks = v2Callbacks)
 
         // 2. Quick Action Shortcut Configuration
         Card(
@@ -2014,7 +2191,7 @@ private fun BehaviourSettingsPane(
                             }
                         } else if (settings.quickActionPackage.isNotBlank()) {
                             Text(
-                                text = "No exported activities found for this app — you can still type an activity class manually.",
+                                text = "No exported activities found for this app. You can still type an activity class manually.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2048,48 +2225,6 @@ private fun BehaviourSettingsPane(
                                 shape = RoundedCornerShape(12.dp)
                             )
                         }
-                    }
-                }
-            }
-        }
-
-        // 2b. Adaptive Connectivity Tiles
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Connectivity Tiles",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Choose which quick toggles appear in the Connectivity card. The grid scales automatically to fit (or hides when all are turned off).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val tileToggles = listOf(
-                        Triple("Wi-Fi", settings.showWifiTile, onSetShowWifiTile),
-                        Triple("Bluetooth", settings.showBluetoothTile, onSetShowBluetoothTile),
-                        Triple("Hotspot", settings.showHotspotTile, onSetShowHotspotTile),
-                        Triple("Mobile Data", settings.showMobileDataTile, onSetShowMobileDataTile)
-                    )
-                    tileToggles.forEach { (label, checked, onChange) ->
-                        FilterChip(
-                            selected = checked,
-                            onClick = { onChange(!checked) },
-                            label = { Text(label) },
-                            leadingIcon = if (checked) {
-                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            shape = RoundedCornerShape(12.dp)
-                        )
                     }
                 }
             }
@@ -2138,61 +2273,6 @@ private fun BehaviourSettingsPane(
                         checked = settings.ignitionAutomationEnabled,
                         onCheckedChange = onSetIgnitionAutomationEnabled
                     )
-                }
-            }
-        }
-
-        // 4b. Auto-Launch App on Startup
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            val autoApp = installedApps.find { it.packageName == settings.autoLaunchPackage }
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            text = "Auto-Launch App on Startup",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = autoApp?.label ?: if (settings.autoLaunchPackage.isNotBlank()) settings.autoLaunchPackage else "Off — launches once per cold start",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (settings.autoLaunchPackage.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (settings.autoLaunchPackage.isNotBlank()) {
-                            OutlinedButton(onClick = onClearAutoLaunchApp, shape = RoundedCornerShape(12.dp)) {
-                                Text("Clear")
-                            }
-                        }
-                        FilledTonalButton(onClick = onPickAutoLaunchApp, shape = RoundedCornerShape(12.dp)) {
-                            Text(if (settings.autoLaunchPackage.isNotBlank()) "Change" else "Choose")
-                        }
-                    }
-                }
-                if (settings.autoLaunchPackage.isNotBlank()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Delay:", style = MaterialTheme.typography.bodyMedium)
-                        listOf(3, 5, 10).forEach { sec ->
-                            FilterChip(
-                                selected = settings.autoLaunchDelaySeconds == sec,
-                                onClick = { onSetAutoLaunchDelaySeconds(sec) },
-                                label = { Text("${sec}s") },
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -2396,7 +2476,7 @@ private fun AboutSettingsPane(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Version 1.3.0 • In-Car Tablet Dashboard",
+                        text = "Version 2.0.0 • In-Car Tablet Dashboard",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary
                     )

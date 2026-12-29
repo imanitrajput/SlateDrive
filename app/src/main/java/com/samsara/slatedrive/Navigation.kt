@@ -108,9 +108,13 @@ fun RoadlineApp(
                         greetingPrefix = viewModel.getGreetingPrefix(),
                         isDarkTheme = isDark,
                         onWifiClick = { viewModel.toggleWifi(context) },
+                        onWifiSettingsClick = { viewModel.openWifiSettings(context) },
                         onBluetoothClick = { viewModel.toggleBluetooth(context) },
+                        onBluetoothSettingsClick = { viewModel.openBluetoothSettings(context) },
                         onHotspotClick = { viewModel.toggleHotspot(context) },
+                        onHotspotSettingsClick = { viewModel.openHotspotSettings(context) },
                         onMobileDataClick = { viewModel.toggleMobileData(context) },
+                        onMobileDataSettingsClick = { viewModel.openMobileDataSettings(context) },
                         onBrightnessChange = { b: Float -> viewModel.setManualBrightness(b) },
                         onToggleAutoBrightness = {
                             val nextMode = if (settings.brightnessMode == BrightnessMode.AUTO) BrightnessMode.MANUAL else BrightnessMode.AUTO
@@ -147,6 +151,14 @@ fun RoadlineApp(
                         onSkipWelcomePrompt = { viewModel.skipWelcomePrompt() },
                         onOpenDefaultLauncherSettings = { viewModel.openDefaultLauncherSettings(context) },
                         isSettingsLoaded = isSettingsLoaded
+                    )
+                }
+
+                entry<SpeedometerGalleryDestination> {
+                    com.samsara.slatedrive.ui.speedometer.SpeedometerGalleryScreen(
+                        settings = settings,
+                        onSelectStyle = { viewModel.setSpeedometerStyle(it) },
+                        onBack = { backStack.removeLastOrNull() }
                     )
                 }
 
@@ -239,7 +251,37 @@ fun RoadlineApp(
                         onImportBackup = { json, cb -> viewModel.importSettingsJson(json, cb) },
                         onOpenDefaultLauncherSettings = { viewModel.openDefaultLauncherSettings(context) },
                         onOpenAndroidSettings = { viewModel.openAndroidSettings(context) },
-                        onOpenNotificationAccessSettings = { viewModel.openNotificationSettings() }
+                        onOpenNotificationAccessSettings = { viewModel.openNotificationSettings() },
+                        v2Callbacks = com.samsara.slatedrive.ui.settings.V2SettingsCallbacks(
+                            onOpenSpeedometerGallery = { backStack.add(SpeedometerGalleryDestination) },
+                            onSetShowSpeedometerTile = { viewModel.setShowSpeedometerTile(it) },
+                            onSetShowSecondaryTile = { viewModel.setShowSecondaryTile(it) },
+                            onSetShowNavigationTile = { viewModel.setShowNavigationTile(it) },
+                            onSetShowMediaTile = { viewModel.setShowMediaTile(it) },
+                            onSetThreeTileLayout = { viewModel.setThreeTileLayout(it) },
+                            onSetSpeedometerTickDensity = { viewModel.setSpeedometerTickDensity(it) },
+                            onSetSpeedometerShowDigital = { viewModel.setSpeedometerShowDigital(it) },
+                            onSetSpeedometerShowGpsStatus = { viewModel.setSpeedometerShowGpsStatus(it) },
+                            onSetSpeedometerShowCompass = { viewModel.setSpeedometerShowCompass(it) },
+                            onSetSpeedometerSmoothingEnabled = { viewModel.setSpeedometerSmoothingEnabled(it) },
+                            onSetSpeedometerVintageWarmAccent = { viewModel.setSpeedometerVintageWarmAccent(it) },
+                            onResetSpeedometerDefaults = { viewModel.resetSpeedometerDefaults() },
+                            onSetShowJourneyProgress = { viewModel.setShowJourneyProgress(it) },
+                            onSetJourneyProgressPlacement = { viewModel.setJourneyProgressPlacement(it) },
+                            onSetAllowEstimatedJourneyProgress = { viewModel.setAllowEstimatedJourneyProgress(it) },
+                            onSetShowJourneyDistance = { viewModel.setShowJourneyDistance(it) },
+                            onSetShowJourneyDuration = { viewModel.setShowJourneyDuration(it) },
+                            onSetShowJourneyEta = { viewModel.setShowJourneyEta(it) },
+                            onSetReducedAnimations = { viewModel.setReducedAnimations(it) },
+                            onSetLowPerformanceMode = { viewModel.setLowPerformanceMode(it) },
+                            onSetEmblemScale = { viewModel.setEmblemScale(it) },
+                            onSetEmblemOffset = { x, y -> viewModel.setEmblemOffset(x, y) },
+                            onSetEmblemCropMode = { viewModel.setEmblemCropMode(it) },
+                            onSetEmblemCropShape = { viewModel.setEmblemCropShape(it) },
+                            onResetEmblemTransform = { viewModel.resetEmblemTransform() },
+                            onSetSubgreetingStyle = { viewModel.setSubgreetingStyle(it) },
+                            onSetSidebarHeaderPosition = { viewModel.setSidebarHeaderPosition(it) }
+                        )
                     )
                 }
             }

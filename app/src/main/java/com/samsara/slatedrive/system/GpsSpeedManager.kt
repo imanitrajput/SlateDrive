@@ -6,8 +6,10 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.samsara.slatedrive.data.model.VehicleMovementState
@@ -37,6 +39,15 @@ class GpsSpeedManager(private val context: Context) {
 
     private val _hasLocationFix = MutableStateFlow(false)
     val hasLocationFix: StateFlow<Boolean> = _hasLocationFix.asStateFlow()
+
+    private val _gpsAccuracyMeters = MutableStateFlow<Float?>(null)
+    val gpsAccuracyMeters: StateFlow<Float?> = _gpsAccuracyMeters.asStateFlow()
+
+    private val _speedAccuracyMps = MutableStateFlow<Float?>(null)
+    val speedAccuracyMps: StateFlow<Float?> = _speedAccuracyMps.asStateFlow()
+
+    private val _lastUpdateElapsedMs = MutableStateFlow<Long?>(null)
+    val lastUpdateElapsedMs: StateFlow<Long?> = _lastUpdateElapsedMs.asStateFlow()
 
     private val _lastLocation = MutableStateFlow<Location?>(null)
     val lastLocation: StateFlow<Location?> = _lastLocation.asStateFlow()
@@ -79,35 +90,58 @@ class GpsSpeedManager(private val context: Context) {
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
+            val nowElapsedMs = SystemClock.elapsedRealtime()
             _hasLocationFix.value = true
             val prev = _lastLocation.value
             _lastLocation.value = location
+            _gpsAccuracyMeters.value = if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy >= 0f) {
+                location.accuracy
+            } else {
+                null
+            }
+            _speedAccuracyMps.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                location.hasSpeedAccuracy() &&
+                location.speedAccuracyMetersPerSecond.isFinite() &&
+                location.speedAccuracyMetersPerSecond >= 0f
+            ) {
+                location.speedAccuracyMetersPerSecond
+            } else {
+                null
+            }
 
-            val currentSpeed = if (location.hasSpeed()) location.speed.coerceAtLeast(0f) else 0f
+            // Never fabricate zero when speed is unavailable or invalid
+            val rawSpeed = if (location.hasSpeed()) location.speed else null
+            val currentSpeed = if (rawSpeed != null && rawSpeed.isFinite() && rawSpeed >= 0f) rawSpeed else null
             _speedMps.value = currentSpeed
+            if (currentSpeed != null) {
+                _lastUpdateElapsedMs.value = nowElapsedMs
+            }
 
-            // Update Vehicle Movement State
-            if (currentSpeed >= 1.4f) { // ~5 km/h
-                wasMoving = true
-                stoppedJob?.cancel()
-                stoppedJob = null
-                _movementState.value = VehicleMovementState.MOVING
-            } else if (currentSpeed < 0.8f) {
-                if (_movementState.value == VehicleMovementState.MOVING || wasMoving) {
-                    _movementState.value = VehicleMovementState.JUST_STOPPED
-                    wasMoving = false
+            // Update Vehicle Movement State (only on valid speed)
+            if (currentSpeed != null) {
+                if (currentSpeed >= 1.4f) { // ~5 km/h
+                    wasMoving = true
                     stoppedJob?.cancel()
-                    stoppedJob = scope.launch {
-                        delay(30_000L)
-                        if ((_speedMps.value ?: 0f) < 0.8f) {
-                            _movementState.value = VehicleMovementState.STATIONARY
+                    stoppedJob = null
+                    _movementState.value = VehicleMovementState.MOVING
+                } else if (currentSpeed < 0.8f) {
+                    if (_movementState.value == VehicleMovementState.MOVING || wasMoving) {
+                        _movementState.value = VehicleMovementState.JUST_STOPPED
+                        wasMoving = false
+                        stoppedJob?.cancel()
+                        stoppedJob = scope.launch {
+                            delay(30_000L)
+                            val latest = _speedMps.value
+                            if (latest != null && latest < 0.8f) {
+                                _movementState.value = VehicleMovementState.STATIONARY
+                            }
                         }
                     }
                 }
             }
 
             // 1. Compass Bearing & Heading
-            if (location.hasBearing()) {
+            if (location.hasBearing() && location.bearing.isFinite()) {
                 val bearing = ((location.bearing % 360f) + 360f) % 360f
                 _bearingDegrees.value = bearing
                 _cardinalHeading.value = computeCardinalDirection(bearing)
@@ -121,14 +155,14 @@ class GpsSpeedManager(private val context: Context) {
                 _tripDurationSeconds.value = (System.currentTimeMillis() - tripStartTimeMs) / 1000L
             }
 
-            if (currentSpeed > _tripMaxSpeedMps.value) {
+            if (currentSpeed != null && currentSpeed > _tripMaxSpeedMps.value) {
                 _tripMaxSpeedMps.value = currentSpeed
             }
 
             if (previousTripLocation != null && prev != null) {
                 val dist = prev.distanceTo(location)
-                // Filter out GPS jump noise when standing still (only count if speed > 0.4 m/s or accuracy allows)
-                if (dist in 1.0f..500.0f && currentSpeed > 0.3f) {
+                // Filter out GPS jump noise when standing still (only count if valid speed > 0.3 m/s)
+                if (dist in 1.0f..500.0f && (currentSpeed ?: 0f) > 0.3f) {
                     val newTotal = _tripDistanceMeters.value + dist
                     _tripDistanceMeters.value = newTotal
                     val dur = _tripDurationSeconds.value
@@ -149,6 +183,9 @@ class GpsSpeedManager(private val context: Context) {
         override fun onProviderDisabled(provider: String) {
             _speedMps.value = null
             _hasLocationFix.value = false
+            _gpsAccuracyMeters.value = null
+            _speedAccuracyMps.value = null
+            _lastUpdateElapsedMs.value = null
             _hasBearing.value = false
             stoppedJob?.cancel()
             _movementState.value = VehicleMovementState.STATIONARY
@@ -234,5 +271,8 @@ class GpsSpeedManager(private val context: Context) {
         wasMoving = false
         _speedMps.value = null
         _hasLocationFix.value = false
+        _gpsAccuracyMeters.value = null
+        _speedAccuracyMps.value = null
+        _lastUpdateElapsedMs.value = null
     }
 }

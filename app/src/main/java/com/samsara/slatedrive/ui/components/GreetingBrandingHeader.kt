@@ -237,6 +237,97 @@ fun VehicleEmblemCard(
 }
 
 @Composable
+fun DriverSidebarHeader(
+    greetingPrefix: String,
+    userName: String,
+    subtitle: String,
+    brand: VehicleBrand,
+    customLogoUri: String = "",
+    emblemScale: Float = 1.0f,
+    emblemOffsetX: Float = 0.0f,
+    emblemOffsetY: Float = 0.0f,
+    emblemCropMode: com.samsara.slatedrive.data.model.EmblemCropMode = com.samsara.slatedrive.data.model.EmblemCropMode.FIT,
+    emblemCropShape: com.samsara.slatedrive.data.model.EmblemCropShape = com.samsara.slatedrive.data.model.EmblemCropShape.ROUNDED,
+    isMedium: Boolean = false,
+    onEmblemClick: () -> Unit = {},
+    onSubgreetingClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val displayName = userName.ifBlank { "User" }
+    val annotatedGreeting = buildAnnotatedString {
+        append("$greetingPrefix, ")
+        withStyle(
+            style = SpanStyle(
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+        ) {
+            append(displayName)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (isMedium) 6.dp else 10.dp, vertical = if (isMedium) 4.dp else 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onEmblemClick)
+                .semantics { contentDescription = "Vehicle emblem: ${brand.displayName}. Tap to customize." }
+                .padding(vertical = if (isMedium) 4.dp else 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            VehicleEmblem(
+                brand = brand,
+                customLogoUri = customLogoUri,
+                emblemHeight = if (isMedium) 68.dp else 96.dp,
+                scale = emblemScale,
+                offsetX = emblemOffsetX,
+                offsetY = emblemOffsetY,
+                cropMode = emblemCropMode,
+                cropShape = emblemCropShape
+            )
+        }
+
+        Spacer(modifier = Modifier.height(if (isMedium) 4.dp else 8.dp))
+
+        Text(
+            text = annotatedGreeting,
+            style = (if (isMedium) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall).copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = if (isMedium) 18.sp else 23.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = if (isMedium) 11.sp else 13.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onSubgreetingClick)
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
 fun GreetingBrandingHeader(
     greetingPrefix: String,
     userName: String,

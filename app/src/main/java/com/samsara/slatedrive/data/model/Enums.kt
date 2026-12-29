@@ -93,3 +93,54 @@ enum class DashboardSecondaryTileMode(val displayName: String, val description: 
     CLOCK_ONLY("Clock Only", "Clean, oversized digital clock and date with zero extra clutter.")
 }
 
+enum class ThreeTileLayout(val displayName: String) {
+    TOP_HERO("1 / 2 (Top wide)"),
+    BOTTOM_HERO("2 / 1 (Bottom wide)")
+}
+
+enum class SpeedometerStyle(val displayName: String, val description: String) {
+    CLASSIC_ANALOGUE("Classic Analogue", "Circular 270° dial with major/minor ticks, labels, and rotating needle."),
+    DIGITAL("Modern Digital", "Oversized digital speed readout with minimal overhead (lightest option)."),
+    HYBRID_ANALOGUE("Hybrid Analogue", "Analogue needle, subtle accent arc, and prominent central digital speed."),
+    MINIMAL_ARC("Minimal Arc", "Thick rounded Material 3 progress track with active arc and clean center readout."),
+    VINTAGE_ANALOGUE("Vintage Analogue", "Fine classic ticks, thin dial bezel, and optional warm amber accent."),
+    LINEAR("Linear", "Large digits above a horizontal progress track, great for ultrawide screens."),
+    SPORT("Sport", "Bold outer dial, dynamic arc, strong ticks, and optional warning region."),
+    SEGMENTED_DIGITAL("Segmented Digital", "Retro seven-segment vector digits with dim inactive segments.")
+}
+
+enum class SpeedometerTickDensity(val displayName: String) {
+    LOW("Minimal"),
+    STANDARD("Standard"),
+    HIGH("Detailed")
+}
+
+enum class JourneyProgressPlacement(val displayName: String) {
+    CARD("Navigation Card"),
+    STRIP("Journey Strip"),
+    BOTH("Both")
+}
+
+enum class EmblemCropMode(val displayName: String) {
+    FIT("Fit"),
+    FILL("Fill / Crop")
+}
+
+enum class EmblemCropShape(val displayName: String) {
+    NONE("Square"),
+    ROUNDED("Rounded"),
+    CIRCLE("Circle")
+}
+
+enum class SubgreetingStyle(val displayName: String, val description: String) {
+    CLASSIC("Classic", "Minimal, calm driving prompts"),
+    FRIENDLY("Friendly", "Warm everyday messages"),
+    PLAYFUL("Playful", "Fun, spirited road-trip lines")
+}
+
+enum class SidebarHeaderPosition(val displayName: String) {
+    TOP("Top"),
+    BOTTOM("Bottom")
+}
+
+

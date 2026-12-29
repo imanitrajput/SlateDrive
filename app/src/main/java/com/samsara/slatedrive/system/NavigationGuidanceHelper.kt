@@ -2,6 +2,7 @@ package com.samsara.slatedrive.system
 
 import android.app.Notification
 import android.content.Context
+import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.samsara.slatedrive.data.model.ManeuverType
@@ -16,7 +17,17 @@ class NavigationGuidanceHelper(private val context: Context) {
     private val _guidance = MutableStateFlow(NavigationGuidance())
     val guidance: StateFlow<NavigationGuidance> = _guidance.asStateFlow()
 
+    private val journeyProcessor = NavigationJourneyProcessor()
+    private val _journeyState = MutableStateFlow(NavigationJourneyState())
+    val journeyState: StateFlow<NavigationJourneyState> = _journeyState.asStateFlow()
+
     private var activeNavigationPackage: String? = null
+    @Volatile
+    private var allowEstimatedProgress: Boolean = true
+
+    fun setAllowEstimatedProgress(allow: Boolean) {
+        allowEstimatedProgress = allow
+    }
 
     fun start() {
         MediaNotificationListenerService.onNotificationPostedListener = { sbn ->
@@ -58,6 +69,7 @@ class NavigationGuidanceHelper(private val context: Context) {
         if (sbn.packageName == activeNavigationPackage) {
             activeNavigationPackage = null
             _guidance.value = NavigationGuidance(isActive = false)
+            _journeyState.value = journeyProcessor.clear(sbn.packageName)
             Log.d(tag, "Navigation notification removed for ${sbn.packageName}")
         }
     }
@@ -88,6 +100,14 @@ class NavigationGuidanceHelper(private val context: Context) {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: ""
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim() ?: ""
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim() ?: ""
+        val progressMax = if (extras.containsKey(Notification.EXTRA_PROGRESS_MAX)) {
+            extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        } else null
+        val progressCurrent = if (extras.containsKey(Notification.EXTRA_PROGRESS)) {
+            extras.getInt(Notification.EXTRA_PROGRESS, -1)
+        } else null
+        val progressIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, true)
 
         val maneuver = parseManeuver(title, text)
         val appName = try {
@@ -108,7 +128,23 @@ class NavigationGuidanceHelper(private val context: Context) {
             maneuverType = maneuver,
             contentIntent = notification.contentIntent
         )
-        Log.d(tag, "Navigation updated: $title | $text | maneuver=$maneuver")
+        _journeyState.value = journeyProcessor.process(
+            snapshot = NavigationNotificationSnapshot(
+                packageName = sbn.packageName,
+                appName = appName,
+                title = title,
+                text = text,
+                subText = subText,
+                bigText = bigText,
+                progressCurrent = progressCurrent,
+                progressMax = progressMax,
+                progressIndeterminate = progressIndeterminate,
+                notificationKey = sbn.key
+            ),
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            allowEstimated = allowEstimatedProgress
+        )
+        Log.d(tag, "Navigation updated: $title | $text | maneuver=$maneuver | progress=${_journeyState.value.progress} (est=${_journeyState.value.progressIsEstimated})")
     }
 
     companion object {

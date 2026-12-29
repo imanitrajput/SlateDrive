@@ -224,7 +224,7 @@ private fun Step1DriverName(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "No input detected — setting name to 'User' in ${remainingSeconds}s",
+                text = "No input detected: setting name to 'User' in ${remainingSeconds}s",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

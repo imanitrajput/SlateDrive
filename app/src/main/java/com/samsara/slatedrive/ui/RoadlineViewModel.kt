@@ -14,14 +14,22 @@ import com.samsara.slatedrive.data.model.AppInfo
 import com.samsara.slatedrive.data.model.BrightnessMode
 import com.samsara.slatedrive.data.model.ControlPanelPosition
 import com.samsara.slatedrive.data.model.DashboardSecondaryTileMode
+import com.samsara.slatedrive.data.model.EmblemCropMode
+import com.samsara.slatedrive.data.model.EmblemCropShape
+import com.samsara.slatedrive.data.model.JourneyProgressPlacement
 import com.samsara.slatedrive.data.model.MediaPlaybackState
 import com.samsara.slatedrive.data.model.NavigationGuidance
 import com.samsara.slatedrive.data.model.QuickActionIcon
 import com.samsara.slatedrive.data.model.QuickActionType
+import com.samsara.slatedrive.data.model.SidebarHeaderPosition
 import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.SpeedometerStyle
+import com.samsara.slatedrive.data.model.SpeedometerTickDensity
+import com.samsara.slatedrive.data.model.SubgreetingStyle
 import com.samsara.slatedrive.data.model.SystemStatus
 import com.samsara.slatedrive.data.model.TemperatureUnit
 import com.samsara.slatedrive.data.model.ThemeMode
+import com.samsara.slatedrive.data.model.ThreeTileLayout
 import com.samsara.slatedrive.data.model.VehicleBrand
 import com.samsara.slatedrive.data.model.VehicleMovementState
 import com.samsara.slatedrive.data.model.WallpaperMode
@@ -32,6 +40,7 @@ import com.samsara.slatedrive.system.AppDiscoveryManager
 import com.samsara.slatedrive.system.GpsSpeedManager
 import com.samsara.slatedrive.system.MediaSessionHelper
 import com.samsara.slatedrive.system.NavigationGuidanceHelper
+import com.samsara.slatedrive.system.NavigationJourneyState
 import com.samsara.slatedrive.system.QuickAudioRecorder
 import com.samsara.slatedrive.system.RecordingResult
 import com.samsara.slatedrive.system.SunScheduleHelper
@@ -104,7 +113,11 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             navigationGuidanceHelper.guidance,
             gpsSpeedManager.movementState,
             quickAudioRecorder.isRecording,
-            quickAudioRecorder.elapsedSeconds
+            quickAudioRecorder.elapsedSeconds,
+            gpsSpeedManager.gpsAccuracyMeters,
+            gpsSpeedManager.speedAccuracyMps,
+            gpsSpeedManager.lastUpdateElapsedMs,
+            navigationGuidanceHelper.journeyState
         )
     ) { array ->
         val baseStatus = array[0] as SystemStatus
@@ -123,10 +136,17 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
         val movementState = array[13] as VehicleMovementState
         val isRecordingAudio = array[14] as Boolean
         val audioRecordingSeconds = array[15] as Long
+        val gpsAccuracyMeters = array[16] as? Float
+        val speedAccuracyMps = array[17] as? Float
+        val lastSpeedUpdateElapsedMs = array[18] as? Long
+        val navJourney = array[19] as NavigationJourneyState
 
         baseStatus.copy(
             gpsSpeedMps = speed,
             hasGpsLocation = hasFix,
+            gpsAccuracyMeters = gpsAccuracyMeters,
+            speedAccuracyMps = speedAccuracyMps,
+            lastSpeedUpdateElapsedMs = lastSpeedUpdateElapsedMs,
             weather = weatherData,
             bearingDegrees = bearing,
             compassHeading = heading,
@@ -137,6 +157,7 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             tripAvgSpeedMps = tripAvg,
             isStealthHudActive = stealth,
             navigation = navGuidance,
+            navigationJourney = navJourney,
             movementState = movementState,
             isRecordingAudio = isRecordingAudio,
             audioRecordingSeconds = audioRecordingSeconds
@@ -195,10 +216,11 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        // Sync 12h/24h clock setting to system status monitor
+        // Sync 12h/24h clock and estimated journey progress
         viewModelScope.launch {
             settings.collect { currentSettings ->
                 systemStatusMonitor.set24HourClock(currentSettings.use24HourClock)
+                navigationGuidanceHelper.setAllowEstimatedProgress(currentSettings.allowEstimatedJourneyProgress)
             }
         }
 
@@ -636,6 +658,124 @@ class RoadlineViewModel(application: Application) : AndroidViewModel(application
 
     fun setHapticFeedbackEnabled(enabled: Boolean) = viewModelScope.launch {
         preferencesRepository.setHapticFeedbackEnabled(enabled)
+    }
+
+    // ── v2.0: Dynamic Bento Dashboard Grid ──
+    fun setShowSpeedometerTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowSpeedometerTile(show)
+    }
+
+    fun setShowSecondaryTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowSecondaryTile(show)
+    }
+
+    fun setShowNavigationTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowNavigationTile(show)
+    }
+
+    fun setShowMediaTile(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowMediaTile(show)
+    }
+
+    fun setThreeTileLayout(layout: ThreeTileLayout) = viewModelScope.launch {
+        preferencesRepository.setThreeTileLayout(layout)
+    }
+
+    // ── v2.0: Speedometer Engine & Gallery ──
+    fun setSpeedometerStyle(style: SpeedometerStyle) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerStyle(style)
+    }
+
+    fun setSpeedometerTickDensity(density: SpeedometerTickDensity) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerTickDensity(density)
+    }
+
+    fun setSpeedometerShowDigital(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerShowDigital(show)
+    }
+
+    fun setSpeedometerShowGpsStatus(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerShowGpsStatus(show)
+    }
+
+    fun setSpeedometerShowCompass(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerShowCompass(show)
+    }
+
+    fun setSpeedometerSmoothingEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerSmoothingEnabled(enabled)
+    }
+
+    fun setSpeedometerVintageWarmAccent(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setSpeedometerVintageWarmAccent(enabled)
+    }
+
+    fun resetSpeedometerDefaults() = viewModelScope.launch {
+        preferencesRepository.resetSpeedometerDefaults()
+    }
+
+    // ── v2.0: Navigation Journey Progress ──
+    fun setShowJourneyProgress(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowJourneyProgress(show)
+    }
+
+    fun setJourneyProgressPlacement(placement: JourneyProgressPlacement) = viewModelScope.launch {
+        preferencesRepository.setJourneyProgressPlacement(placement)
+    }
+
+    fun setAllowEstimatedJourneyProgress(allow: Boolean) = viewModelScope.launch {
+        preferencesRepository.setAllowEstimatedJourneyProgress(allow)
+        navigationGuidanceHelper.setAllowEstimatedProgress(allow)
+    }
+
+    fun setShowJourneyDistance(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowJourneyDistance(show)
+    }
+
+    fun setShowJourneyDuration(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowJourneyDuration(show)
+    }
+
+    fun setShowJourneyEta(show: Boolean) = viewModelScope.launch {
+        preferencesRepository.setShowJourneyEta(show)
+    }
+
+    // ── v2.0: Performance & Accessibility ──
+    fun setReducedAnimations(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setReducedAnimations(enabled)
+    }
+
+    fun setLowPerformanceMode(enabled: Boolean) = viewModelScope.launch {
+        preferencesRepository.setLowPerformanceMode(enabled)
+    }
+
+    // ── v2.0: Emblem Fine Adjustment & Subgreetings ──
+    fun setEmblemScale(scale: Float) = viewModelScope.launch {
+        preferencesRepository.setEmblemScale(scale)
+    }
+
+    fun setEmblemOffset(offsetX: Float, offsetY: Float) = viewModelScope.launch {
+        preferencesRepository.setEmblemOffset(offsetX, offsetY)
+    }
+
+    fun setEmblemCropMode(mode: EmblemCropMode) = viewModelScope.launch {
+        preferencesRepository.setEmblemCropMode(mode)
+    }
+
+    fun setEmblemCropShape(shape: EmblemCropShape) = viewModelScope.launch {
+        preferencesRepository.setEmblemCropShape(shape)
+    }
+
+    fun resetEmblemTransform() = viewModelScope.launch {
+        preferencesRepository.resetEmblemTransform()
+    }
+
+    fun setSubgreetingStyle(style: SubgreetingStyle) = viewModelScope.launch {
+        preferencesRepository.setSubgreetingStyle(style)
+    }
+
+    fun setSidebarHeaderPosition(position: SidebarHeaderPosition) = viewModelScope.launch {
+        preferencesRepository.setSidebarHeaderPosition(position)
     }
 
     fun toggleStealthHud() {

@@ -3,7 +3,7 @@
 
 # SlateDrive
 
-[![Release](https://img.shields.io/badge/Release-v1.3.0-blue.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.0.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-brightgreen.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-36-orange.svg)](https://developer.android.com)
@@ -22,27 +22,27 @@
 ## Screenshots
 
 > **Minimal Text Navigation (No Full-Screen Map Required)**  
-> Prefer keeping your whole cockpit visible instead of covering the screen with a map? SlateDrive reads live turn-by-turn alerts from Google Maps, Waze, and other navigation apps and presents **glanceable arrow icons, street instructions, and ETA** inside a compact tile — plus in **Night Stealth HUD** — with a one-tap **Open App** button whenever you want the full map.
+> Prefer keeping your whole cockpit visible instead of covering the screen with a map? SlateDrive reads live turn-by-turn alerts from Google Maps, Waze, and other navigation apps and presents **glanceable arrow icons, street instructions, and ETA** inside a compact tile (plus in **Night Stealth HUD**), with a one-tap **Open App** button whenever you want the full map.
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/Screenshot_20261221_182831_SlateDrive.jpg" alt="Active minimal text turn-by-turn navigation on SlateDrive dashboard" width="100%" /><br />
-      <sub><b>Minimal Text Navigation</b> — Crisp maneuver icon, street text & ETA without a full-screen map</sub>
+      <sub><b>Minimal Text Navigation</b>: Crisp maneuver icon, street text & ETA without a full-screen map</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/Screenshot_20261221_182840_SlateDrive.jpg" alt="Night Stealth HUD showing speed and minimal navigation guidance" width="100%" /><br />
-      <sub><b>Night Stealth HUD</b> — Pure-black AMOLED speed & turn guidance with swipe track skip</sub>
+      <sub><b>Night Stealth HUD</b>: Pure-black AMOLED speed & turn guidance with swipe track skip</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/assets/Screenshot_20261221_182708_SlateDrive.jpg" alt="SlateDrive idle dashboard with Go Home and Search shortcuts" width="100%" /><br />
-      <sub><b>Cockpit Dashboard (Idle)</b> — Quick Go Home / Search shortcuts, media, telemetry & controls</sub>
+      <img src="docs/assets/dashboard_adaptive_grid.png" alt="SlateDrive adaptive 1/2 bento dashboard grid with wide speedometer" width="100%" /><br />
+      <sub><b>Adaptive Bento Grid (2/2, 1/2, 1/1, Single)</b>: Wide hero speedometer, navigation, media & auto-scaling connectivity</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/Screenshot_20261221_182535_SlateDrive.jpg" alt="SlateDrive personalisation settings" width="100%" /><br />
-      <sub><b>Personalisation Settings</b> — Themes, accent palettes, custom vehicle emblem & wallpapers</sub>
+      <sub><b>Personalisation Settings</b>: Themes, accent palettes, custom vehicle emblem & wallpapers</sub>
     </td>
   </tr>
 </table>
@@ -51,17 +51,20 @@
 
 ## Highlights
 
-* **Minimal Text Turn-by-Turn Navigation**: Compact, distraction-free navigation tile (Google Maps, Waze, and more) with 28 crisp maneuver icons (turns, U-turns, roundabouts, forks, merges, ramps), multi-line street guidance, and ETA — keeping your gauges, media, and controls on screen instead of filling the entire display with a map. Tap **Open App** anytime to jump into the full map view; automatically switches to **Go Home** / **Search** shortcuts when idle.
-* **Full-Screen Bento Grid**: Symmetrical 16:10 automotive cockpit layout with personalized driver greetings and custom vehicle badge support.
-* **Telemetry & Instruments**: Digital and analog speedometer (**km/h** & **mph**), GPS compass, live weather, and a **Trip Computer**.
+* **Dynamic Bento Grid**: Choose 1 to 4 main tiles (**Speedometer**, **Clock & Weather**, **Navigation**, **Now Playing**) and watch the dashboard adapt automatically (**2/2**, **1/2**, **2/1**, **1/1**, or **Single** hero tile) with a live miniature layout preview in **Settings → Dashboard**.
+* **8 Speedometer Styles & Gallery**: Switch between **Classic Analogue**, **Modern Digital**, **Hybrid Analogue**, **Minimal Arc**, **Vintage Analogue**, **Linear**, **Sport**, and **Segmented Digital**, all powered by a single GPS speed source with an isolated preview slider in the Style Gallery and honest `--` unavailable states.
+* **Driver Sidebar & Emblem Fine-Tuning**: Larger vehicle emblem, personalized greeting, and rotating subgreetings (**Classic / Friendly / Playful**) anchored at either the **Top** or **Bottom** of the LHD/RHD sidebar, plus a dedicated **Fine-Tune Emblem** dialog with drag/pinch preview, crop mode, frame shape, zoom, and X/Y position controls.
+* **Minimal Text Turn-by-Turn Navigation & Journey Progress**: Compact, distraction-free navigation tile (Google Maps, Waze, and more) with 28 crisp maneuver icons (turns, U-turns, roundabouts, forks, merges, ramps), multi-line street guidance, ETA, and an integrated **Journey Progress Bar** (confirmed when provided by the navigation app, clearly labeled `Est.` when estimated from session start, and shown as a compact strip if the Navigation tile is hidden). Tap **Open App** anytime to jump into the full map view; automatically switches to **Go Home** / **Search** shortcuts when idle.
+* **Telemetry & Instruments**: Shared GPS speedometer (**km/h** & **mph**) with unit-specific max scales, optional overspeed highlight, GPS quality/freshness status, compass heading, live weather, and a **Trip Computer**.
 * **Now Playing Media**: Track metadata, album artwork, enlarged MD3 transport controls, and an interactive 500ms live scrubbing seekbar.
-* **Ergonomic Cockpit Controls**: Toggle between **LHD (Left-Hand Drive)** and **RHD (Right-Hand Drive)** to place controls closest to your steering wheel.
-* **Connectivity & Sliders**: Live Wi-Fi, Bluetooth with audio sink inspector, direct **Hotspot** and **Mobile Data** toggle buttons, plus precision sliders for volume and brightness.
+* **Ergonomic Cockpit Controls**: Toggle between **LHD (Left-Hand Drive)** and **RHD (Right-Hand Drive)** to place the sidebar closest to your steering wheel.
+* **Adaptive Connectivity Grid & Sliders**: Live Wi-Fi, Bluetooth (with audio sink inspector), Hotspot, and Mobile Data toggles that mirror the bento grid (**4 → 2×2**, **3 → 1/2**, **2 → 1×2**, **1 → 1×1**) with expressive Active / Inactive / Unavailable / Pending states, long-press to Android settings, expandable details, and precision brightness & volume sliders.
 * **Night Stealth HUD**: Minimalist pure-black (`#000000`) AMOLED display with large speed/heading telemetry, turn-by-turn split view, and swipe gesture track skip.
-* **Cabin Intelligence**:
+* **Cabin Intelligence & Performance**:
   * **Speed-Dependent Volume Control (SDVC)**: Multi-stage automatic volume compensation across highway speeds.
   * **Ignition Automation**: Hardware power sensing that auto-pauses media when accessory power is switched off.
-* **Themes & Accents**: **Light**, **Auto**, and **Dark** theme modes with a global **AMOLED Black in Dark Mode** toggle (`#000000`), plus 6 cabin accent palettes (*Slate Blue, Cockpit Amber, Crimson Redline, Electric Cyan, Velocity Blue, Motorsport Green*).
+  * **Reduced Animations & Low-Performance Mode**: Optional toggles for older or constrained head units.
+* **Themes & Accents**: **Light**, **Auto** (with optional offline sunrise/sunset fallback), and **Dark** theme modes with a global **AMOLED Black in Dark Mode** toggle (`#000000`), plus 6 cabin accent palettes (*Slate Blue, Cockpit Amber, Crimson Redline, Electric Cyan, Velocity Blue, Motorsport Green*).
 * **Adaptive Scaling**: Seamlessly adapts across large tablets, mid-size 8–9" displays, and compact landscape phones.
 * **Backup & Portability**: Export and import complete settings via `.json` file or clipboard.
 
@@ -71,9 +74,9 @@
 
 ### Direct Download
 Download the latest APK from [GitHub Releases](https://github.com/imanitrajput/SlateDrive/releases/latest):
-* **`arm64-v8a`** — Recommended for most modern Android tablets & phones
-* **`armeabi-v7a`** — For older 32-bit Android head units / IVIs
-* **`universal`** — Works on any supported device if you're unsure which architecture you have
+* **`arm64-v8a`**: Recommended for most modern Android tablets & phones
+* **`armeabi-v7a`**: For older 32-bit Android head units / IVIs
+* **`universal`**: Works on any supported device if you're unsure which architecture you have
 
 
 ## Custom Vehicle Emblem

@@ -47,10 +47,18 @@ import androidx.compose.ui.unit.sp
 import com.samsara.slatedrive.R
 import com.samsara.slatedrive.data.model.ManeuverType
 import com.samsara.slatedrive.data.model.NavigationGuidance
+import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.system.NavigationJourneyState
 
 @Composable
 fun NavigationCard(
     guidance: NavigationGuidance = NavigationGuidance(),
+    journey: NavigationJourneyState = NavigationJourneyState(),
+    speedUnit: SpeedUnit = SpeedUnit.KM_H,
+    showJourneyProgress: Boolean = true,
+    showJourneyDistance: Boolean = true,
+    showJourneyDuration: Boolean = true,
+    showJourneyEta: Boolean = true,
     onOpenActiveNavigationClick: () -> Unit = {},
     onGoHomeClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -80,6 +88,12 @@ fun NavigationCard(
                 val tight = isCompact || maxHeight < 185.dp || maxWidth < 340.dp
                 ActiveNavigationContent(
                     guidance = guidance,
+                    journey = journey,
+                    speedUnit = speedUnit,
+                    showJourneyProgress = showJourneyProgress,
+                    showJourneyDistance = showJourneyDistance,
+                    showJourneyDuration = showJourneyDuration,
+                    showJourneyEta = showJourneyEta,
                     onOpenAppClick = onOpenActiveNavigationClick,
                     isCompact = tight
                 )
@@ -104,6 +118,12 @@ fun NavigationCard(
 @Composable
 private fun ActiveNavigationContent(
     guidance: NavigationGuidance,
+    journey: NavigationJourneyState,
+    speedUnit: SpeedUnit,
+    showJourneyProgress: Boolean,
+    showJourneyDistance: Boolean,
+    showJourneyDuration: Boolean,
+    showJourneyEta: Boolean,
     onOpenAppClick: () -> Unit,
     isCompact: Boolean
 ) {
@@ -234,8 +254,32 @@ private fun ActiveNavigationContent(
             }
         }
 
-        // Bottom: ETA & Distance Pill
-        if (guidance.subText.isNotBlank()) {
+        // Bottom: Structured Journey Progress Bar (Placement A) or fallback raw ETA/Distance pill
+        val hasStructuredJourney = showJourneyProgress &&
+            journey.isNavigating &&
+            !journey.isStale &&
+            (journey.progress != null ||
+                journey.remainingDistanceMeters != null ||
+                journey.remainingDurationSeconds != null ||
+                !journey.estimatedArrivalText.isNullOrBlank())
+
+        if (hasStructuredJourney) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                JourneyProgressBar(
+                    journey = journey,
+                    speedUnit = speedUnit,
+                    showDistance = showJourneyDistance,
+                    showDuration = showJourneyDuration,
+                    showEta = showJourneyEta,
+                    compact = isCompact,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = if (isCompact) 6.dp else 8.dp)
+                )
+            }
+        } else if (guidance.subText.isNotBlank()) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -256,7 +300,8 @@ private fun ActiveNavigationContent(
                         text = guidance.subText,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = if (isCompact) 11.sp else 12.sp
+                            fontSize = if (isCompact) 11.sp else 12.sp,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,

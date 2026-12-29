@@ -61,7 +61,14 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samsara.slatedrive.data.model.SpeedUnit
+import com.samsara.slatedrive.data.model.SpeedometerStyle
+import com.samsara.slatedrive.data.model.SpeedometerTickDensity
 import com.samsara.slatedrive.data.model.SystemStatus
+import com.samsara.slatedrive.ui.speedometer.GaugeGeometry
+import com.samsara.slatedrive.ui.speedometer.GpsSpeedQuality
+import com.samsara.slatedrive.ui.speedometer.SpeedometerHost
+import com.samsara.slatedrive.ui.speedometer.SpeedometerRenderConfig
+import com.samsara.slatedrive.ui.speedometer.toSpeedometerState
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -78,16 +85,26 @@ fun SpeedometerTile(
     maxScale: Int = 240,
     speedWarningEnabled: Boolean = false,
     speedWarningLimit: Int = 100,
+    speedometerStyle: SpeedometerStyle = SpeedometerStyle.HYBRID_ANALOGUE,
+    tickDensity: SpeedometerTickDensity = SpeedometerTickDensity.STANDARD,
+    showDigital: Boolean = true,
+    showGpsStatusBadge: Boolean = true,
+    showCompassBadge: Boolean = true,
+    smoothingEnabled: Boolean = true,
+    vintageWarmAccent: Boolean = false,
+    reducedAnimations: Boolean = false,
+    largeClusterMode: Boolean = false,
     onResetTrip: () -> Unit = {},
     isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
     modifier: Modifier = Modifier
 ) {
-    val rawMps = status.gpsSpeedMps ?: 0f
-    val currentSpeed = (rawMps * speedUnit.multiplier).toInt().coerceAtLeast(0)
-    val hasLock = status.hasGpsLocation
-    val isOverspeed = speedWarningEnabled && hasLock && currentSpeed > speedWarningLimit
-    val speedAlertColor = Color(0xFFEF4444)
-    val resolvedMaxScale = if (maxScale in listOf(160, 200, 240)) maxScale else 240
+    val speedState = status.toSpeedometerState(isGpsEnabled = showGpsSpeed)
+    val displaySpeed = speedState.displaySpeed(speedUnit)
+    val speedText = GaugeGeometry.formatDigitalSpeed(displaySpeed)
+    val hasLock = speedState.quality == GpsSpeedQuality.VALID
+    val isOverspeed = speedWarningEnabled && displaySpeed != null && displaySpeed > speedWarningLimit
+    val speedAlertColor = MaterialTheme.colorScheme.error
+    val resolvedMaxScale = GaugeGeometry.clampMaxScale(maxScale, speedUnit)
     var showTripDialog by remember { mutableStateOf(false) }
 
     if (showTripDialog) {
@@ -229,11 +246,12 @@ fun SpeedometerTile(
                     modifier = Modifier.clickable { showTripDialog = true }
                 ) {
                     Text(
-                        text = "$currentSpeed",
+                        text = speedText,
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 44.sp,
-                            letterSpacing = (-2).sp
+                            letterSpacing = (-2).sp,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = when {
                             isOverspeed -> speedAlertColor
@@ -260,11 +278,7 @@ fun SpeedometerTile(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = when {
-                            hasLock      -> "GPS Locked"
-                            showGpsSpeed -> "GPS Searching"
-                            else         -> "GPS Inactive"
-                        },
+                        text = GaugeGeometry.formatStatusLabel(speedState.quality, compact = true),
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
@@ -272,15 +286,13 @@ fun SpeedometerTile(
                         color = if (hasLock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    if (status.compassHeading.isNotBlank()) {
+                    if (showCompassBadge && status.hasBearing && status.bearingDegrees != null && status.compassHeading.isNotBlank()) {
                         Text(
-                            text = if (status.hasBearing && status.bearingDegrees != null)
-                                "${status.compassHeading} ${status.bearingDegrees.toInt()}°"
-                            else
-                                status.compassHeading,
+                            text = "${status.compassHeading} ${status.bearingDegrees.toInt()}°",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -288,171 +300,189 @@ fun SpeedometerTile(
                 }
             }
         } else {
-            // Self-sizing Tablet Mode: Dual Digital + Analog Gauge when space permits, clean Digital otherwise
+            // Self-sizing Tablet / Driving / Cluster Mode powered by shared SpeedometerHost (8 styles)
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val tileW = maxWidth
                 val tileH = maxHeight
                 val isTight = tileH < 185.dp || tileW < 340.dp
-                val showGauge = tileW >= 265.dp && tileH >= 120.dp
-                val pad = if (isTight) 12.dp else 16.dp
-                val speedFont = when {
-                    tileH < 140.dp -> 34.sp
-                    isTight -> 44.sp
-                    else -> 56.sp
-                }
-                val unitFont = if (isTight) 12.sp else 15.sp
-                val headerIconBox = if (isTight) 30.dp else 40.dp
-                val headerIconSize = if (isTight) 17.dp else 22.dp
+                val pad = if (largeClusterMode) 16.dp else if (isTight) 10.dp else 14.dp
+                val renderConfig = SpeedometerRenderConfig(
+                    unit = speedUnit,
+                    maxScale = resolvedMaxScale,
+                    tickDensity = tickDensity,
+                    showDigital = showDigital,
+                    showGpsStatus = showGpsStatusBadge,
+                    showCompass = showCompassBadge,
+                    speedWarningEnabled = speedWarningEnabled,
+                    speedWarningLimit = speedWarningLimit,
+                    vintageWarmAccent = vintageWarmAccent,
+                    compact = isTight && !largeClusterMode,
+                    largeClusterMode = largeClusterMode
+                )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(pad),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left Side: Digital Readout & Status
-                    Column(
+                val useSideBySideHybrid = !largeClusterMode &&
+                    speedometerStyle == SpeedometerStyle.HYBRID_ANALOGUE &&
+                    tileW >= 290.dp &&
+                    tileH >= 120.dp &&
+                    tileW >= tileH * 1.25f
+
+                if (useSideBySideHybrid) {
+                    val speedFont = when {
+                        tileH < 140.dp -> 34.sp
+                        isTight -> 44.sp
+                        else -> 56.sp
+                    }
+                    val unitFont = if (isTight) 12.sp else 15.sp
+                    val headerIconBox = if (isTight) 30.dp else 40.dp
+                    val headerIconSize = if (isTight) 17.dp else 22.dp
+
+                    Row(
                         modifier = Modifier
-                            .weight(if (showGauge) 1f else 1f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.Start
+                            .fillMaxSize()
+                            .padding(pad),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Header badge
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(if (isTight) 10.dp else 14.dp),
-                                color = if (hasLock)
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                else
-                                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.size(headerIconBox)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (hasLock) Icons.Default.Speed else Icons.Default.GpsOff,
-                                        contentDescription = null,
-                                        tint = if (hasLock) MaterialTheme.colorScheme.primary
-                                               else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(headerIconSize)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(if (isTight) 7.dp else 10.dp))
-                            Text(
-                                text = "Speed",
-                                style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
-                                    .copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
-                            )
-                        }
-
-                        // Digital speed number + unit
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
+                        Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { showTripDialog = true }
-                        ) {
-                            Text(
-                                text = "$currentSpeed",
-                                style = MaterialTheme.typography.displayLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = speedFont,
-                                    lineHeight = speedFont,
-                                    letterSpacing = (-2).sp
-                                ),
-                                color = when {
-                                    isOverspeed -> speedAlertColor
-                                    hasLock -> MaterialTheme.colorScheme.onSurface
-                                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                },
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = speedUnit.unitSymbol.uppercase(),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = unitFont
-                                ),
-                                color = if (isOverspeed) speedAlertColor else MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                modifier = Modifier.padding(bottom = if (isTight) 4.dp else 8.dp)
-                            )
-                        }
-
-                        // GPS status badge & Compass badge
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(if (isTight) 5.dp else 8.dp)
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.Start
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (isTight) 6.dp else 8.dp)
-                                        .clip(CircleShape)
-                                        .background(if (hasLock) Color(0xFF4CAF50) else Color(0xFFFF9800))
-                                )
-                                Text(
-                                    text = when {
-                                        hasLock      -> if (isTight) "GPS" else "GPS Locked"
-                                        showGpsSpeed -> "Searching…"
-                                        else         -> if (isTight) "Off" else "GPS Inactive"
+                                Surface(
+                                    shape = RoundedCornerShape(if (isTight) 10.dp else 14.dp),
+                                    color = if (hasLock) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
                                     },
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = if (isTight) 10.sp else 12.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(headerIconBox)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (hasLock) Icons.Default.Speed else Icons.Default.GpsOff,
+                                            contentDescription = null,
+                                            tint = if (hasLock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(headerIconSize)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(if (isTight) 7.dp else 10.dp))
+                                Text(
+                                    text = "Speed",
+                                    style = (if (isTight) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                                        .copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
                                 )
                             }
 
-                            if (status.compassHeading.isNotBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                ) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { showTripDialog = true }
+                            ) {
+                                Text(
+                                    text = speedText,
+                                    style = MaterialTheme.typography.displayLarge.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = speedFont,
+                                        lineHeight = speedFont,
+                                        letterSpacing = (-2).sp,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = when {
+                                        isOverspeed -> speedAlertColor
+                                        hasLock -> MaterialTheme.colorScheme.onSurface
+                                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                    },
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = speedUnit.unitSymbol.uppercase(),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = unitFont
+                                    ),
+                                    color = if (isOverspeed) speedAlertColor else MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(bottom = if (isTight) 4.dp else 8.dp)
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(if (isTight) 5.dp else 8.dp)
+                            ) {
+                                if (showGpsStatusBadge) {
+                                    val dotColor = when (speedState.quality) {
+                                        GpsSpeedQuality.VALID -> Color(0xFF4CAF50)
+                                        GpsSpeedQuality.SEARCHING -> Color(0xFFFFB74D)
+                                        GpsSpeedQuality.STALE -> Color(0xFFFF9800)
+                                        GpsSpeedQuality.UNAVAILABLE, GpsSpeedQuality.OFF -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    }
                                     Row(
-                                        modifier = Modifier.padding(horizontal = if (isTight) 5.dp else 6.dp, vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Navigation,
-                                            contentDescription = "Bearing",
-                                            tint = MaterialTheme.colorScheme.primary,
+                                        Box(
                                             modifier = Modifier
-                                                .size(if (isTight) 9.dp else 11.dp)
-                                                .rotate(status.bearingDegrees ?: 0f)
+                                                .size(if (isTight) 6.dp else 8.dp)
+                                                .clip(CircleShape)
+                                                .background(dotColor)
                                         )
                                         Text(
-                                            text = if (status.hasBearing && status.bearingDegrees != null)
-                                                "${status.compassHeading} ${status.bearingDegrees.toInt()}°"
-                                            else
-                                                status.compassHeading,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = if (isTight) 10.sp else 11.sp
+                                            text = GaugeGeometry.formatStatusLabel(speedState.quality, compact = isTight),
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = if (isTight) 10.sp else 12.sp
                                             ),
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
                                     }
                                 }
+
+                                if (showCompassBadge && status.hasBearing && status.bearingDegrees != null && status.compassHeading.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = if (isTight) 5.dp else 6.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Navigation,
+                                                contentDescription = "Bearing",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier
+                                                    .size(if (isTight) 9.dp else 11.dp)
+                                                    .rotate(status.bearingDegrees)
+                                            )
+                                            Text(
+                                                text = "${status.compassHeading} ${status.bearingDegrees.toInt()}°",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = if (isTight) 10.sp else 11.sp,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
 
-                    if (showGauge) {
                         VerticalDivider(
                             modifier = Modifier
                                 .fillMaxHeight()
@@ -463,22 +493,35 @@ fun SpeedometerTile(
 
                         Box(
                             modifier = Modifier
-                                .weight(1.15f)
+                                .weight(1.1f)
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.Center
                         ) {
-                            AnalogSpeedometerGauge(
-                                currentSpeed = currentSpeed,
-                                speedUnit = speedUnit,
-                                maxScale = resolvedMaxScale,
-                                isOverspeed = isOverspeed,
-                                isCompact = isTight,
+                            SpeedometerHost(
+                                style = SpeedometerStyle.HYBRID_ANALOGUE,
+                                state = speedState,
+                                config = renderConfig.copy(showDigital = false),
+                                smoothingEnabled = smoothingEnabled,
+                                reducedAnimations = reducedAnimations,
+                                showStatusFooter = false,
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .aspectRatio(1f)
                             )
                         }
                     }
+                } else {
+                    SpeedometerHost(
+                        style = speedometerStyle,
+                        state = speedState,
+                        config = renderConfig,
+                        smoothingEnabled = smoothingEnabled,
+                        reducedAnimations = reducedAnimations,
+                        showStatusFooter = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(pad)
+                    )
                 }
             }
         }

@@ -77,7 +77,7 @@ fun TopStatusBar(
                 modifier = Modifier.size(iconSize)
             )
 
-            // Battery (optional — can be hidden on hardwired head units)
+            // Battery (optional: can be hidden on hardwired head units)
             if (showBattery) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically

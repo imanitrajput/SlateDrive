@@ -91,9 +91,13 @@ fun LeftControlPanel(
     settings: RoadlineSettings,
     quickActionAppName: String = "",
     onWifiClick: () -> Unit,
+    onWifiSettingsClick: () -> Unit = onWifiClick,
     onBluetoothClick: () -> Unit,
+    onBluetoothSettingsClick: () -> Unit = onBluetoothClick,
     onHotspotClick: () -> Unit = {},
+    onHotspotSettingsClick: () -> Unit = onHotspotClick,
     onMobileDataClick: () -> Unit = {},
+    onMobileDataSettingsClick: () -> Unit = onMobileDataClick,
     onBrightnessChange: (Float) -> Unit,
     onToggleAutoBrightness: () -> Unit,
     onVolumeChange: (Int) -> Unit,
@@ -102,6 +106,7 @@ fun LeftControlPanel(
     onSettingsClick: () -> Unit,
     onCarModeClick: () -> Unit = {},
     onQuickActionClick: () -> Unit = onCarModeClick,
+    reducedAnimations: Boolean = false,
     isRightAligned: Boolean = settings.controlPanelPosition == ControlPanelPosition.RIGHT,
     isCompact: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 470,
     isMedium: Boolean = false,
@@ -189,222 +194,39 @@ fun LeftControlPanel(
     }
 
     Column(
-        modifier = modifier.fillMaxHeight(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(when {
             isCompact -> 6.dp
             isMedium -> 8.dp
-            else -> 12.dp
+            else -> 10.dp
         })
     ) {
         val cardRadius = if (isCompact || isMedium) 16.dp else 20.dp
-        // ── 1. Adaptive Connectivity Card ─────────────────────────────────────
-        val connGap = if (isMedium) 6.dp else 10.dp
-        val enabledConnectivityTiles = buildList {
-            if (isCompact) {
-                if (settings.showWifiTile || settings.showMobileDataTile) {
-                    val (internetIcon, internetSubLabel, isInternetActive) = when {
-                        status.isWifiConnected -> Triple(
-                            Icons.Default.Wifi,
-                            status.wifiSsid.ifBlank { "Wi-Fi" },
-                            true
-                        )
-                        status.isMobileDataEnabled -> Triple(
-                            Icons.Default.NetworkCell,
-                            "Mobile Data",
-                            true
-                        )
-                        else -> Triple(
-                            Icons.Default.WifiOff,
-                            "Offline",
-                            false
-                        )
-                    }
-                    add(
-                        ConnectivityTileSpec(
-                            icon = internetIcon,
-                            label = "Internet",
-                            subLabel = internetSubLabel,
-                            isActive = isInternetActive,
-                            onClick = {
-                                performHaptic()
-                                onWifiClick()
-                            },
-                            semanticDesc = "Internet connection status and settings"
-                        )
-                    )
-                }
-                if (settings.showBluetoothTile) {
-                    add(
-                        ConnectivityTileSpec(
-                            icon = Icons.Default.Bluetooth,
-                            label = "Bluetooth",
-                            subLabel = if (status.isBluetoothConnected) "Connected" else if (status.isBluetoothEnabled) "On" else "Off",
-                            isActive = status.isBluetoothEnabled,
-                            onClick = {
-                                performHaptic()
-                                if (status.isBluetoothConnected) {
-                                    showBluetoothDialog = true
-                                } else {
-                                    onBluetoothClick()
-                                }
-                            },
-                            semanticDesc = "Bluetooth control, opens Bluetooth settings or device info"
-                        )
-                    )
-                }
-            } else {
-                if (settings.showWifiTile) {
-                    add(
-                        ConnectivityTileSpec(
-                            icon = Icons.Default.Wifi,
-                            label = "Wi-Fi",
-                            subLabel = if (status.isWifiConnected) status.wifiSsid else "Off",
-                            isActive = status.isWifiConnected,
-                            onClick = {
-                                performHaptic()
-                                onWifiClick()
-                            },
-                            semanticDesc = "Wi-Fi control, opens Wi-Fi settings"
-                        )
-                    )
-                }
-                if (settings.showBluetoothTile) {
-                    add(
-                        ConnectivityTileSpec(
-                            icon = Icons.Default.Bluetooth,
-                            label = if (isMedium) "BT" else "Bluetooth",
-                            subLabel = if (status.isBluetoothConnected) "Connected" else if (status.isBluetoothEnabled) "On" else "Off",
-                            isActive = status.isBluetoothEnabled,
-                            onClick = {
-                                performHaptic()
-                                if (status.isBluetoothConnected) {
-                                    showBluetoothDialog = true
-                                } else {
-                                    onBluetoothClick()
-                                }
-                            },
-                            semanticDesc = "Bluetooth control, opens Bluetooth settings or device info"
-                        )
-                    )
-                }
-                if (settings.showHotspotTile) {
-                    add(
-                        ConnectivityTileSpec(
-                            icon = Icons.Default.WifiTethering,
-                            label = "Hotspot",
-                            subLabel = if (status.isHotspotEnabled) "Active" else "Off",
-                            isActive = status.isHotspotEnabled,
-                            onClick = {
-                                performHaptic()
-                                onHotspotClick()
-                            },
-                            semanticDesc = "Personal Hotspot toggle"
-                        )
-                    )
-                }
-                if (settings.showMobileDataTile) {
-                    add(
-                        ConnectivityTileSpec(
-                            icon = Icons.Default.NetworkCell,
-                            label = if (isMedium) "Data" else "Mobile Data",
-                            subLabel = if (status.isMobileDataEnabled) "On" else "Off",
-                            isActive = status.isMobileDataEnabled,
-                            onClick = {
-                                performHaptic()
-                                onMobileDataClick()
-                            },
-                            semanticDesc = "Mobile Data toggle"
-                        )
-                    )
-                }
-            }
-        }
-
-        if (enabledConnectivityTiles.isNotEmpty()) {
-            val connectivityWeight = when {
-                isCompact -> 0.70f
-                enabledConnectivityTiles.size <= 2 -> if (isMedium) 0.62f else 0.66f
-                else -> if (isMedium) 0.88f else 1f
-            }
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(connectivityWeight),
-                shape = RoundedCornerShape(cardRadius),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(when {
-                            isCompact -> 8.dp
-                            isMedium -> 9.dp
-                            else -> 14.dp
-                        }),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact || isMedium) 6.dp else 10.dp)
-                ) {
-                    // Section header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Connectivity",
-                            style = (if (isCompact || isMedium) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium)
-                                .copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = "Collapse Connectivity",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(if (isCompact || isMedium) 16.dp else 20.dp)
-                        )
-                    }
-
-                    // Dynamic rows: 1 -> full, 2 -> 1x2, 3 -> 2+1 full-width, 4 -> 2x2
-                    val rows = enabledConnectivityTiles.chunked(2)
-                    rows.forEach { rowTiles ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else connGap)
-                        ) {
-                            rowTiles.forEach { spec ->
-                                ConnectivityTile(
-                                    icon = spec.icon,
-                                    label = spec.label,
-                                    subLabel = spec.subLabel,
-                                    isActive = spec.isActive,
-                                    isCompact = isCompact || isMedium,
-                                    onClick = spec.onClick,
-                                    semanticDesc = spec.semanticDesc,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // ── 1. Compact Expressive Connectivity Panel ──────────────────────────
+        CompactConnectivityPanel(
+            status = status,
+            settings = settings,
+            isCompact = isCompact,
+            isMedium = isMedium,
+            reducedAnimations = reducedAnimations,
+            onWifiClick = onWifiClick,
+            onWifiSettingsClick = onWifiSettingsClick,
+            onBluetoothClick = onBluetoothClick,
+            onBluetoothSettingsClick = onBluetoothSettingsClick,
+            onBluetoothInfoClick = { showBluetoothDialog = true },
+            onHotspotClick = onHotspotClick,
+            onHotspotSettingsClick = onHotspotSettingsClick,
+            onMobileDataClick = onMobileDataClick,
+            onMobileDataSettingsClick = onMobileDataSettingsClick,
+            onPerformHaptic = { performHaptic() },
+            modifier = Modifier.fillMaxWidth()
+        )
 
 
-        // ── 2. Display & Sound Card ───────────────────────────────────────────
+        // ── 2. Display & Sound Card (natural snug height, never stretched empty box) ──
         val isTightControls = isCompact || isMedium
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(when {
-                    isCompact -> 1.30f
-                    isMedium -> 1.32f
-                    else -> 1f
-                }),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(cardRadius),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -412,13 +234,13 @@ fun LeftControlPanel(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(when {
-                        isCompact -> 6.dp
-                        isMedium -> 9.dp
-                        else -> 14.dp
+                        isCompact -> 8.dp
+                        isMedium -> 10.dp
+                        else -> 12.dp
                     }),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(if (isTightControls) 8.dp else 12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -430,12 +252,6 @@ fun LeftControlPanel(
                         style = (if (isTightControls) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium)
                             .copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Collapse Display & Sound",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (isTightControls) 16.dp else 20.dp)
                     )
                 }
 
@@ -480,7 +296,8 @@ fun LeftControlPanel(
                                         text = "${(settings.manualBrightness * 100).toInt()}%",
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontSize = if (isTightControls) 9.sp else 12.sp,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum"
                                         ),
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -583,7 +400,8 @@ fun LeftControlPanel(
                                     text = if (settings.isMuted) "Muted" else "${settings.mediaVolumePercent}%",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = if (isTightControls) 9.sp else 11.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
                                     ),
                                     color = if (settings.isMuted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )

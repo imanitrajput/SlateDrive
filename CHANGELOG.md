@@ -2,6 +2,27 @@
 
 All notable changes and releases for the SlateDrive vehicle launcher.
 
+## [2.0.0] - 2026-12-29
+
+### Added
+* **Dynamic Bento Dashboard Grid**: Choose any combination of the 4 main tiles (**Speedometer**, **Clock & Weather**, **Navigation**, **Now Playing**) in **Settings → Dashboard** with a live miniature layout preview. The grid adapts automatically: **4 → 2/2**, **3 → 1/2 (Top wide)** or **2/1 (Bottom wide)**, **2 → 1/1**, **1 → Single** full-area hero view, and a graceful empty state when all are turned off.
+* **8 Interchangeable Speedometer Styles & Gallery**: Added **Classic Analogue**, **Modern Digital**, **Hybrid Analogue**, **Minimal Arc**, **Vintage Analogue** (optional warm amber accent), **Linear**, **Sport** (optional user-defined warning region), and **Segmented Digital** (retro 7-segment vector display), all sharing a single GPS speed source and cached Canvas rendering. Browse and preview all 8 live in the new 2-column **Speedometer Style Gallery** with an isolated preview-only speed slider.
+* **Driver Sidebar Layout & Rotating Subgreetings**: Moved the larger **Vehicle Emblem**, personalized greeting, and rotating subgreetings into the left/right control sidebar so the main bento grid uses the full vertical height. Added a **Greeting & Emblem Position (`Top` | `Bottom`)** toggle and **Subgreeting Vibe (`Classic` | `Friendly` | `Playful`)** selector; tap the subgreeting on the dashboard anytime to shuffle.
+* **Vehicle Emblem Fine-Adjustment Submenu**: Added a dedicated **Fine-Tune…** dialog under **Settings → Personalisation** featuring drag-to-reposition and pinch-to-zoom preview, **Crop Mode** (`Fit` | `Fill / Crop`), **Frame Shape** (`Square` | `Rounded` | `Circle`), **Size / Zoom** (`0.4×–2.5×`), **X/Y Position** sliders, and Reset.
+* **Navigation Journey Progress Bar**: Complements existing turn-by-turn guidance with remaining route distance, duration, ETA, and progress inside the **Navigation** card, plus a persistent full-width strip when enabled or when the Navigation tile is hidden. Reads structured progress extras when exposed, distinguishes confirmed vs. estimated progress (`Est.`), rebases honestly on reroutes, and clears automatically when navigation ends.
+* **Expressive Connectivity Grid with Details**: Upgraded Connectivity toggles to match the main bento grid (**4 → 2×2**, **3 → 1/2**, **2 → 1×2**, **1 → 1×1**) with expressive Active / Inactive / Unavailable / Pending states, long-press shortcuts to Android settings, and an expandable details panel.
+* **Performance & Motion Controls**: Added **Reduced Animations** and **Low-Performance Mode** toggles under **Settings → Behaviour** for older or constrained head units.
+
+### Changed
+* **Standardised Settings Categories**: Added a dedicated **Dashboard** tab and reorganised options into clear homes: **Personalisation** (identity, subgreetings, emblem & fine-tune submenu, theme, wallpaper), **Dashboard** (bento grid, LHD/RHD sidebar side, status bar & battery toggles, secondary tile mode, connectivity tiles), **Applications** (home address, defaults, dock slots, hidden apps, drawer, auto-launch on startup), **Display & Sound** (speedometer, brightness, volume, temperature unit, SDVC, haptics), **Behaviour** (journey progress, quick action, keep screen on, ignition automation, trip summary, performance, default launcher), and **About**.
+* **Tighter Control Panel Sizing**: `Display & Sound` now uses natural height with balanced slider spacing instead of stretching empty vertical space.
+* **Speedometer Aspect-Aware Rendering**: Circular dials scale to `minDimension` so they never clip on narrow/portrait cards, and side-by-side Hybrid layout activates only on wide landscape proportions without duplicating the numeric readout.
+
+### Fixed
+* **Honest GPS Speed Reporting**: Missing, invalid, or stale GPS speed readings now show `--` and an accurate status (`GPS off`, `Acquiring GPS…`, `Speed unavailable`, `Signal stale`) instead of fabricating `0`.
+* **Navigation Duration Parsing**: Fixed regex ordering so multi-unit durations (e.g. `1 hr 12 min`) parse both hours and minutes accurately.
+* **JSON Backup & Migration**: All new v2.0 preferences are persisted with safe unknown-enum recovery and included in JSON export/import.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added
@@ -42,7 +63,7 @@ First public open-source release of **SlateDrive**, released under the [MIT Lice
 ### Highlights & Features
 
 * **Minimal Text Turn-by-Turn Navigation**:
-  * Compact navigation tile reading live turn-by-turn alerts from Google Maps, Waze, and other navigation apps — displaying maneuver icons, street instructions, and ETA without filling the whole screen with a map (with a one-tap **Open App** shortcut whenever you want the full map).
+  * Compact navigation tile reading live turn-by-turn alerts from Google Maps, Waze, and other navigation apps, displaying maneuver icons, street instructions, and ETA without filling the whole screen with a map (with a one-tap **Open App** shortcut whenever you want the full map).
   * 28 vector maneuver icons from [Mapbox Directions Icons](https://github.com/mapbox/directions-icons) (CC0 1.0 Public Domain) covering straight, depart, standard/slight/sharp turns, U-turns, forks, merges, off-ramps/exits, T-junctions, directional roundabouts, and left/right arrivals across both the dashboard card and Night Stealth HUD.
   * Automatically switches to **Go Home** / **Search** shortcuts when idle.
 
