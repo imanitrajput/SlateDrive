@@ -581,7 +581,7 @@ fun LinearSpeedometer(
                 .padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row {
                 Text(
                     text = GaugeGeometry.formatDigitalSpeed(displaySpeed),
                     style = TextStyle(
@@ -595,7 +595,8 @@ fun LinearSpeedometer(
                         displaySpeed != null -> onSurface
                         else -> onSurface.copy(alpha = 0.45f)
                     },
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline()
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -603,7 +604,7 @@ fun LinearSpeedometer(
                     style = (if (config.compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
                         .copy(fontWeight = FontWeight.Bold),
                     color = primaryColor,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.alignByBaseline()
                 )
             }
 

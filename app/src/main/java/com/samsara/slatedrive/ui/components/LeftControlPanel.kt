@@ -228,6 +228,7 @@ fun LeftControlPanel(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(cardRadius),
+            border = com.samsara.slatedrive.theme.amoledCardBorder(),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
@@ -460,6 +461,7 @@ fun LeftControlPanel(
                     .fillMaxWidth()
                     .height(if (isMedium) 40.dp else 46.dp),
                 shape = RoundedCornerShape(14.dp),
+                border = com.samsara.slatedrive.theme.amoledCardBorder(),
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Row(
@@ -724,6 +726,7 @@ fun LeftControlPanel(
                         .clickable(onClick = onSettingsClick)
                         .semantics { contentDescription = "Open Settings" },
                     color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = com.samsara.slatedrive.theme.amoledCardBorder(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(
@@ -793,6 +796,7 @@ fun LeftControlPanel(
                         }
                         else -> MaterialTheme.colorScheme.surfaceContainer
                     },
+                    border = com.samsara.slatedrive.theme.amoledCardBorder(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(

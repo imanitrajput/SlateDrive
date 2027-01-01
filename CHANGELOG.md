@@ -2,6 +2,13 @@
 
 All notable changes and releases for the SlateDrive vehicle launcher.
 
+## [2.0.1] - 2027-01-01
+
+### Fixed
+* **True Pitch-Black AMOLED Mode**: Removed the radial gradient and blue wave wallpaper overlay when AMOLED mode is active, set background, surface, `surfaceVariant`, and card container tones (`surfaceContainerLowest`, `surfaceContainerLow`, `surfaceContainer`) to `#000000` with transparent `surfaceTint`, and lowered elevated container and container accent tones for OLED displays.
+* **AMOLED Hairline Card Borders & Settings Divider**: Added subtle `1.dp` hairline borders (`outlineVariant`) around dashboard cards, control panel surfaces, journey strip, and all Settings section cards (plus a vertical sidebar divider in Settings) only when AMOLED mode is active, keeping Light and Dark themes unchanged.
+* **Linear Speedometer Unit Baseline**: Aligned the speed value and unit label using `alignByBaseline()` in `LinearSpeedometer` so `-- km/h` and `0 km/h` share a consistent baseline without shifting down while acquiring GPS.
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

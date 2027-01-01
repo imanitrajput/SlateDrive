@@ -1,6 +1,7 @@
 package com.samsara.slatedrive.theme
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.samsara.slatedrive.data.model.AccentColor
 import com.samsara.slatedrive.data.model.ThemeMode
 
@@ -50,35 +52,48 @@ val RoadlineDarkColorScheme: ColorScheme = darkColorScheme(
 val RoadlineAmoledColorScheme: ColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkOnPrimary,
-    primaryContainer = Color(0xFF1E293B),
+    primaryContainer = Color(0xFF141D2E),
     onPrimaryContainer = Color(0xFFE2E8F0),
     secondary = DarkSecondary,
     onSecondary = DarkOnSecondary,
-    secondaryContainer = Color(0xFF1E293B),
+    secondaryContainer = Color(0xFF141D2E),
     onSecondaryContainer = Color(0xFFCBD5E1),
     tertiary = DarkTertiary,
     onTertiary = DarkOnTertiary,
-    tertiaryContainer = Color(0xFF1E293B),
+    tertiaryContainer = Color(0xFF141D2E),
     onTertiaryContainer = Color(0xFFCBD5E1),
     background = Color(0xFF000000),
     onBackground = Color(0xFFF1F5F9),
     surface = Color(0xFF000000),
     onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF08080A),
+    surfaceVariant = Color(0xFF000000),
     onSurfaceVariant = Color(0xFF94A3B8),
     surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF050508),
-    surfaceContainer = Color(0xFF0B0B0F),
-    surfaceContainerHigh = Color(0xFF131318),
-    surfaceContainerHighest = Color(0xFF1C1C23),
-    outline = Color(0xFF282832),
-    outlineVariant = Color(0xFF181820),
+    surfaceContainerLow = Color(0xFF000000),
+    surfaceContainer = Color(0xFF000000),
+    surfaceContainerHigh = Color(0xFF08080A),
+    surfaceContainerHighest = Color(0xFF121216),
+    outline = Color(0xFF262630),
+    outlineVariant = Color(0xFF1D1D24),
     error = DarkError,
     onError = DarkOnError,
     errorContainer = DarkErrorContainer,
     onErrorContainer = DarkOnErrorContainer,
-    surfaceTint = DarkPrimary
+    surfaceTint = Color.Transparent
 )
+
+/**
+ * Returns a subtle 1dp hairline border only when true pitch-black AMOLED mode is active,
+ * keeping #000000 cards clearly separated while keeping OLED pixels turned off.
+ */
+@Composable
+fun amoledCardBorder(): BorderStroke? {
+    return if (MaterialTheme.colorScheme.surfaceContainer == Color.Black) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    } else {
+        null
+    }
+}
 
 val RoadlineLightColorScheme: ColorScheme = lightColorScheme(
     primary = LightPrimary,

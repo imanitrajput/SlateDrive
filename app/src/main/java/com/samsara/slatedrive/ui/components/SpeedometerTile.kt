@@ -210,6 +210,7 @@ fun SpeedometerTile(
             .clickable { showTripDialog = true }
             .semantics { contentDescription = "Speedometer tile. Tap to open Trip Computer" },
         shape = RoundedCornerShape(24.dp),
+        border = com.samsara.slatedrive.theme.amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )

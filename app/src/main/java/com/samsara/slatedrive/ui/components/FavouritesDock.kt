@@ -136,6 +136,7 @@ fun FavouritesDock(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(if (useSlimRow) 18.dp else 22.dp),
+        border = com.samsara.slatedrive.theme.amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )

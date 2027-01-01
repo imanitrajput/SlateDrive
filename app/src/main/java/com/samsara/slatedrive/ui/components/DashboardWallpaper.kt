@@ -24,9 +24,9 @@ fun DashboardWallpaper(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isAmoled) Color.Black else MaterialTheme.colorScheme.background)
     ) {
-        if (mode != WallpaperMode.SOLID_SURFACE) {
+        if (!isAmoled && mode != WallpaperMode.SOLID_SURFACE) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height

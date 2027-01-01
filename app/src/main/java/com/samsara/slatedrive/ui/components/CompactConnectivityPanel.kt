@@ -349,6 +349,7 @@ fun CompactConnectivityPanel(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cardRadius),
+        border = com.samsara.slatedrive.theme.amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )

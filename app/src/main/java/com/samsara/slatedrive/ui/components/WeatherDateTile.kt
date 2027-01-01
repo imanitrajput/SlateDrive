@@ -66,6 +66,7 @@ fun WeatherDateTile(
     Card(
         modifier = modifier.fillMaxHeight(),
         shape = RoundedCornerShape(24.dp),
+        border = com.samsara.slatedrive.theme.amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )

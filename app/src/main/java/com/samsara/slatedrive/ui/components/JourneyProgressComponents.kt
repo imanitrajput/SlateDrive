@@ -229,6 +229,7 @@ fun JourneyProgressStrip(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
+        border = com.samsara.slatedrive.theme.amoledCardBorder(),
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
